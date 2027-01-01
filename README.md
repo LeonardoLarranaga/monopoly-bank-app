@@ -19,7 +19,9 @@ Either host works. The camera needs the `https://` address.
 1. The banker chooses Bank, adds 2 to 8 names (tap "That's me" if also playing), sets the starting
    balance (M1,500 unless changed) and shows the join code.
 2. Each player chooses Player, scans it and taps their name.
-3. Every code is for one player. Other phones refuse it.
+3. A code is for the player it names, and other phones refuse it. The bank's Pay and a player's
+   Pay a player also offer Everyone: one code that each of the others scans once.
+4. Pass GO pays M200 unless the banker changes it, at setup or later under Players & settings.
 
 The EN / ES switch in the banner sets each phone's language. Phones set to Spanish start in Spanish.
 

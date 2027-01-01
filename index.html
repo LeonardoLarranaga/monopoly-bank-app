@@ -202,7 +202,8 @@ video { display: block; width: 100%; aspect-ratio: 1; max-height: 52vh; object-f
 #dialog h2 { font-size: 21px; }
 #picker { align-items: flex-end; justify-content: center; }
 .names { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-.names button { justify-content: flex-start; min-height: 56px; text-align: left; overflow-wrap: anywhere; min-width: 0; }
+.names .all { grid-column: 1 / -1; justify-content: center; }
+.names button:not(.all) { justify-content: flex-start; min-height: 56px; text-align: left; overflow-wrap: anywhere; min-width: 0; }
 .dot { width: 30px; height: 30px; flex: none; border: 2px solid var(--ink); border-radius: 8px; color: #fff; font: 700 15px var(--display); display: flex; align-items: center; justify-content: center; }
 .roster { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: left; }
 .roster li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
@@ -298,8 +299,16 @@ button:disabled { opacity: .45; cursor: default; }
             <div class="error" id="startError" role="alert"></div>
           </div>
           <p class="muted" id="startShown"></p>
+          <div id="goField">
+            <label class="kicker" for="goInput" data-i18n="goAmount">Pass GO amount</label>
+            <div class="money-field">
+              <span class="m" aria-hidden="true">M</span>
+              <input type="text" id="goInput" inputmode="numeric" maxlength="9" autocomplete="off">
+            </div>
+            <div class="error" id="goError" role="alert"></div>
+          </div>
           <button class="green big" id="rosterJoin"><svg class="icon"><use href="#i-qrcode"/></svg><span data-i18n="showJoin">Show join code</span></button>
-          <button id="rosterBack" data-home data-i18n="back">Back</button>
+          <button id="rosterBack" data-i18n="back">Back</button>
         </div>
       </div>
     </section>
@@ -347,7 +356,7 @@ button:disabled { opacity: .45; cursor: default; }
       <button class="green big wide" id="passGo">
         <span class="tile"><svg class="icon"><use href="#i-arrow-right-long"/></svg></span>
         <span class="words"><span data-i18n="passGo">Pass GO!</span><small data-i18n="passGoSub">Pay a player their salary</small></span>
-        <span class="badge">+<span class="m">M</span>200</span>
+        <span class="badge" id="goBadge"></span>
       </button>
       <div class="row">
         <button class="red big tall" id="bankPay"><svg class="icon"><use href="#i-paper-plane"/></svg><span data-i18n="pay">Pay</span></button>
@@ -357,7 +366,7 @@ button:disabled { opacity: .45; cursor: default; }
         <button class="cream" id="bankSet"><svg class="icon"><use href="#i-pen-to-square"/></svg><span data-i18n="setBalance">Set balance</span></button>
         <button class="cream" id="showJoin"><svg class="icon"><use href="#i-qrcode"/></svg><span data-i18n="joinCode">Join code</span></button>
       </div>
-      <button class="cream" id="editPlayers" data-i18n="players">Players</button>
+      <button class="cream" id="editPlayers" data-i18n="playersSettings">Players &amp; settings</button>
       <button class="blue big" id="playToo"><svg class="icon"><use href="#i-wallet"/></svg><span data-i18n="playToo">Play on this phone too</span></button>
       <div class="panel">
         <div class="panel-head"><h3 data-i18n="recentCodes">Recent codes</h3><button data-tab="ledger" data-i18n="viewAll">View all</button></div>
@@ -12899,6 +12908,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // Each entry is [English, Spanish].
   var TEXT = {
     language: ['Language', 'Idioma'],
+    everyone: ['Everyone', 'Todos'],
+    payEveryone: ['Pay everyone', 'Pagar a todos'],
+    titleAll: ['Everyone gets {amount}', 'Cada uno recibe {amount}'],
+    eachScans: ['For {names}. Each one scans it on their own phone.', 'Para {names}. Cada quien lo escanea en su teléfono.'],
+    yoursAdded: ['Yours is already added.', 'Lo tuyo ya se sumó.'],
+    allScanned: ['Everyone scanned it', 'Todos lo escanearon'],
+    hintEach: ['{amount} each to {n} players: {total} in total.', '{amount} a cada uno de {n} jugadores: {total} en total.'],
+    paidEveryone: ['Paid everyone {amount} each', 'Pagaste {amount} a cada uno'],
+    pendingAll: ['Has everyone scanned your {amount} payment?', '¿Todos escanearon tu pago de {amount}?'],
+    goAmount: ['Pass GO amount', 'Pago por pasar por Salida'],
+    playersSettings: ['Players & settings', 'Jugadores y ajustes'],
     startingBalance: ['Starting balance', 'Saldo inicial'],
     startingIs: ['Starting balance: {amount}', 'Saldo inicial: {amount}'],
     badStart: ['Enter a whole amount from {min} to {max}.', 'Escribe una cantidad entera entre {min} y {max}.'],
@@ -13118,7 +13138,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // players: everyone in the game. me: which of them this phone is.
   // history: this phone's own money. issued: codes made by the bank.
   function blank() {
-    return { role: null, gameId: null, started: false, start: START_BALANCE, players: [], nextId: 1, me: null,
+    return { role: null, gameId: null, started: false, start: START_BALANCE, go: GO_AMOUNT, players: [], nextId: 1, me: null,
       balance: 0, history: [], issued: [], used: [] };
   }
 
@@ -13127,7 +13147,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
       if (s && Array.isArray(s.history) && Array.isArray(s.used) && Array.isArray(s.players)) {
-        if (!s.start) s.start = START_BALANCE; // saved before this could be chosen
+        if (!s.start) s.start = START_BALANCE; // saved before these could be chosen
+        if (!s.go) s.go = GO_AMOUNT;
         return s;
       }
     } catch (e) {}
@@ -13181,6 +13202,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       to: c.to, n: c.toName, p: c.players, b: c.banker });
   }
 
+  // A list of [id, name] pairs from a code, or null if it isn't one.
+  function readPlayers(list) {
+    if (!Array.isArray(list) || !list.length || list.length > MAX_PLAYERS) return null;
+    var ok = list.every(function (p) { return Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string' && p[1]; });
+    return ok ? list.map(function (p) { return { id: p[0], name: p[1].slice(0, 16) }; }) : null;
+  }
+
+  function pairs(players) { return players.map(function (p) { return [p.id, p.name]; }); }
+  function namesOf(players) { return players.map(function (p) { return p.name; }).join(', '); }
+  function others(s) { return s.players.filter(function (p) { return p.id !== s.me; }); }
+
   function decode(text) {
     var d;
     try { d = JSON.parse(text); } catch (e) { return null; }
@@ -13190,15 +13222,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (d.a === 0 && d.t !== 'set') return null;
     var code = { gameId: d.g, id: d.i, type: d.t, amount: d.a, sender: d.s.slice(0, 16) };
     if (d.t === 'join') {
-      if (!Array.isArray(d.p) || !d.p.length || d.p.length > MAX_PLAYERS) return null;
-      var ok = d.p.every(function (p) { return Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string' && p[1]; });
-      if (!ok) return null;
-      code.players = d.p.map(function (p) { return { id: p[0], name: p[1].slice(0, 16) }; });
+      code.players = readPlayers(d.p);
+      if (!code.players) return null;
       code.banker = typeof d.b === 'string' ? d.b : null;
     } else {
       if (typeof d.to !== 'string' || typeof d.n !== 'string') return null;
       code.to = d.to;
       code.toName = d.n.slice(0, 16);
+      if (d.to === '*') { // one code for several players
+        code.recipients = readPlayers(d.p);
+        if (!code.recipients || (d.t !== 'pay' && d.t !== 'transfer')) return null;
+        code.toName = namesOf(code.recipients);
+      }
     }
     return code;
   }
@@ -13280,6 +13315,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('homeLabel').textContent = t(both ? 'bank' : 'home');
     $('homeIcon').setAttribute('href', both ? '#i-building-columns' : '#i-house');
     if (bank) {
+      setMoney($('goBadge'), s.go, '+');
       $('playToo').hidden = both;
       fill($('bankRecent'), s.issued, true, 3);
     }
@@ -13334,13 +13370,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     charge: function () { return t('paidBank'); },
     set: function () { return t('setByBank'); },
     received: function (e) { return t('receivedFrom', { name: e.who }); },
-    sent: function (e) { return t('paidTo', { name: e.who }); }
+    sent: function (e) { return e.to === '*' ? t('paidEveryone', { amount: money(e.each) }) : t('paidTo', { name: e.who }); }
   };
   var BANK_LABELS = { pay: 'pay', charge: 'charge', set: 'setBalance', go: 'passGoLabel' };
 
+  function whoFor(e) { return e.to === '*' ? t('everyone') : e.who; }
+
   function entryRow(e, bank) {
     var li = el('li');
-    var what = el('span', 'what', bank ? t(BANK_LABELS[e.type]) + ' · ' + (e.toMe ? t('meTag') : e.who) : LABELS[e.type](e));
+    var what = el('span', 'what', bank ? t(BANK_LABELS[e.type]) + ' · ' + (e.toMe ? t('meTag') : whoFor(e)) : LABELS[e.type](e));
     what.appendChild(el('span', 'when', new Date(e.ts).toLocaleTimeString(lang === 'es' ? 'es-MX' : 'en-US', { hour: 'numeric', minute: '2-digit' })));
     li.appendChild(what);
 
@@ -13356,7 +13394,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
     if (e.code) {
       var b = el('button', 'mini', t('code'));
-      b.setAttribute('aria-label', t('codeFor', { name: e.who, amount: money(e.amount) }));
+      b.setAttribute('aria-label', t('codeFor', { name: whoFor(e), amount: money(e.amount) }));
       b.onclick = function () { showCode(e.id); };
       li.appendChild(b);
     }
@@ -13384,7 +13422,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var waiting = s.history.filter(function (e) { return e.pending; });
     pending.hidden = !waiting.length;
     waiting.forEach(function (e) {
-      var box = el('div', 'notice', t('pending', { name: e.who, amount: money(e.amount) }));
+      var box = el('div', 'notice', e.to === '*' ? t('pendingAll', { amount: money(e.each) }) : t('pending', { name: e.who, amount: money(e.amount) }));
       var row = el('div', 'row');
       var again = el('button', '', t('showCode'));
       again.onclick = function () { showCode(e.id); };
@@ -13431,8 +13469,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('startShown').hidden = !s.started;
     $('startShown').textContent = t('startingIs', { amount: money(s.start) });
     $('startError').textContent = '';
+    $('goError').textContent = '';
     if (view !== 'roster') {
       $('startInput').value = s.start.toLocaleString('en-US');
+      $('goInput').value = s.go.toLocaleString('en-US');
       $('nameInput').value = '';
       $('nameError').textContent = '';
       show('roster');
@@ -13440,21 +13480,44 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   // Whole money, with or without thousands separators. Null if it isn't a usable amount.
-  function readStart() {
-    var raw = $('startInput').value.trim();
+  function readAmount(id) {
+    var raw = $(id).value.trim();
     if (!/^(\d+|\d{1,3}([.,]\d{3})+)$/.test(raw)) return null;
     var n = Number(raw.replace(/[.,]/g, ''));
     return n >= 1 && n <= MAX_AMOUNT ? n : null;
   }
 
+  function badAmount(errorId) {
+    $(errorId).textContent = t('badStart', { min: money(1), max: money(MAX_AMOUNT) });
+  }
+
   // Kept as it is typed, so it survives a reload.
   function typeStart() {
     $('startError').textContent = '';
-    var n = readStart();
+    var n = readAmount('startInput');
     var s = load();
     if (n === null || s.role !== 'bank' || s.started) return;
     s.start = n;
     save(s);
+  }
+
+  // The GO amount can change mid-game, so it is only saved once the whole number is in.
+  function saveGo() {
+    var n = readAmount('goInput');
+    if (n === null) {
+      badAmount('goError');
+      $('goInput').focus();
+      return false;
+    }
+    var s = load();
+    if (s.role !== 'bank') return false;
+    s.go = n;
+    return save(s);
+  }
+
+  function typeGo() {
+    $('goError').textContent = '';
+    if (!load().started && readAmount('goInput') !== null) saveGo();
   }
 
   function addPlayer(ev) {
@@ -13547,13 +13610,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     e = e || find(s.issued);
     if (!e) return home();
     codeAgain = function () { showCode(id); };
+    var all = e.to === '*';
     var key = e.type === 'set' ? 'titleSet' : e.type === 'charge' ? 'titleCharge' : e.type === 'go' ? 'titleGo' : 'titlePay';
-    var title = t(key, { name: e.who, amount: money(e.amount) });
+    var title = all ? t('titleAll', { amount: money(transfer ? e.each : e.amount) })
+      : t(key, { name: e.who, amount: money(e.amount) });
+    var hint = all ? t('eachScans', { names: e.who }) + (e.selfPaid ? ' ' + t('yoursAdded') : '')
+      : t('onlyPhone', { name: e.who });
     presentCode({
-      id: e.id, transfer: transfer, code: e.code, title: title,
-      doneText: t(transfer ? 'theyScanned' : 'done'),
-      color: { charge: 'var(--gold)', set: 'var(--blue)', go: 'var(--green)' }[e.type],
-      hint: t('onlyPhone', { name: e.who })
+      id: e.id, transfer: transfer, code: e.code, title: title, hint: hint,
+      doneText: t(!transfer ? 'done' : all ? 'allScanned' : 'theyScanned'),
+      color: { charge: 'var(--gold)', set: 'var(--blue)', go: 'var(--green)' }[e.type]
     });
   }
 
@@ -13564,13 +13630,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   function showJoinCode() {
+    if (view === 'roster' && !saveGo()) return;
     var s = load();
     if (s.role !== 'bank') return home();
     if (!s.started) {
       if (s.players.length < 2) return showRoster();
-      var start = readStart();
+      var start = readAmount('startInput');
       if (start === null) {
-        $('startError').textContent = t('badStart', { min: money(1), max: money(MAX_AMOUNT) });
+        badAmount('startError');
         $('startInput').focus();
         return;
       }
@@ -13587,7 +13654,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       title: t('joinCode'),
       hint: t('joinHint'),
       code: encode({ gameId: s.gameId, id: 'join', type: 'join', amount: s.start, sender: 'Bank',
-        players: s.players.map(function (p) { return [p.id, p.name]; }), banker: s.me || undefined })
+        players: pairs(s.players), banker: s.me || undefined })
     });
   }
 
@@ -13603,6 +13670,25 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       id: id, type: label, amount: amount, ts: Date.now(), to: to, who: nameOf(s, to),
       code: encode({ gameId: s.gameId, id: id, type: type, amount: amount, sender: 'Bank', to: to, toName: nameOf(s, to) })
     });
+    if (save(s)) showCode(id);
+  }
+
+  // One code that every other player scans. A banker who plays is paid straight away.
+  function issueToAll(amount) {
+    var s = load();
+    if (s.role !== 'bank') return home();
+    var to = others(s);
+    var id = newId();
+    var now = Date.now();
+    s.issued.push({
+      id: id, type: 'pay', amount: amount, ts: now, to: '*', who: namesOf(to), selfPaid: !!s.me,
+      code: encode({ gameId: s.gameId, id: id, type: 'pay', amount: amount, sender: 'Bank', to: '*', toName: '', players: pairs(to) })
+    });
+    if (s.me) {
+      s.balance += amount;
+      s.history.push({ id: id, type: 'pay', amount: amount, ts: now });
+      s.used.push(id);
+    }
     if (save(s)) showCode(id);
   }
 
@@ -13637,28 +13723,37 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     transfer: { title: 'payWho', head: '' }
   };
 
-  function openPicker(title, head, players, hint, onPick) {
+  function openPicker(title, head, players, hint, onPick, everyone) {
     $('toast').classList.remove('on');
     $('pickerTitle').textContent = title;
     $('pickerHead').className = 'modal-head ' + head;
     $('pickerHint').textContent = hint;
-    nameButtons($('pickerList'), load(), players, function (id) {
+    function choose(id) {
       $('picker').hidden = true;
       onPick(id);
-    });
+    }
+    nameButtons($('pickerList'), load(), players, choose);
+    if (everyone) {
+      var all = el('button', 'all gold', t('everyone'));
+      all.type = 'button';
+      all.onclick = function () { choose('*'); };
+      $('pickerList').appendChild(all);
+    }
     $('picker').hidden = false;
     $('pickerClose').focus();
   }
 
   function choosePlayer(action) {
     var s = load();
-    var players = action === 'transfer' ? s.players.filter(function (p) { return p.id !== s.me; }) : s.players;
+    var players = action === 'transfer' ? others(s) : s.players;
+    var everyone = (action === 'pay' || action === 'transfer') && players.length > 1;
     var hint = action === 'transfer' && s.role === 'player' ? t('someoneMissing') : '';
     openPicker(t(PICKERS[action].title), PICKERS[action].head, players, hint, function (id) {
       if (action !== 'go') return askAmount(action, id);
-      if (id === load().me) applyToMe('go', GO_AMOUNT);
-      else issue('go', id, GO_AMOUNT);
-    });
+      var now = load();
+      if (id === now.me) applyToMe('go', now.go);
+      else issue('go', id, now.go);
+    }, everyone);
   }
 
   function playToo() {
@@ -13691,13 +13786,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     digits = '';
     var sheet = SHEETS[action];
     var key = action === 'charge' ? 'sheetCharge' : action === 'set' ? 'sheetSet' : 'sheetPay';
-    $('amountTitle').textContent = t(target === s.me ? key + 'Me' : key, { name: nameOf(s, target) });
+    $('amountTitle').textContent = target === '*' ? t('payEveryone')
+      : t(target === s.me ? key + 'Me' : key, { name: nameOf(s, target) });
     $('sheetHead').className = 'modal-head ' + sheet.head;
     $('amountIcon').setAttribute('href', '#i-' + sheet.icon);
     $('amountSubmit').className = 'big ' + sheet.button;
-    $('amountHint').textContent =
-      action === 'transfer' ? t('hintTransfer', { amount: money(s.balance) }) :
-      action === 'set' ? t('hintSet') : '';
     updateAmount();
     $('sheet').hidden = false;
     $('sheetClose').focus();
@@ -13707,10 +13800,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var n = Number(digits || 0);
     var s = load();
     var mine = amountTarget === s.me;
+    var all = amountTarget === '*';
+    var hint = [];
+    if (amountAction === 'transfer') hint.push(t('hintTransfer', { amount: money(s.balance) }));
+    if (amountAction === 'set') hint.push(t('hintSet'));
+    if (all) {
+      var count = amountAction === 'transfer' ? others(s).length : s.players.length;
+      hint.push(t('hintEach', { amount: money(n), n: count, total: money(n * count) }));
+    }
+    $('amountHint').textContent = hint.join(' ');
     setMoney($('amountDisplay'), n);
     $('amountError').textContent = '';
     $('amountSubmit').textContent =
-      amountAction === 'transfer' ? t('sheetPay', { name: nameOf(s, amountTarget) }) + (n ? ' ' + money(n) : '')
+      amountAction === 'transfer' ? (all ? t('payEveryone') : t('sheetPay', { name: nameOf(s, amountTarget) })) + (n ? ' ' + money(n) : '')
       : t(mine ? 'updateMine' : { pay: 'makePay', charge: 'makeCharge', set: 'makeSet' }[amountAction]);
   }
 
@@ -13729,22 +13831,28 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return;
     }
     if (amountAction === 'transfer') return confirmTransfer(amountTarget, n);
+    if (amountTarget === '*') return issueToAll(n);
     if (amountTarget === load().me) return applyToMe(amountAction, n);
     issue(amountAction, amountTarget, n);
   }
 
+  // amount is what each receiver gets.
   function confirmTransfer(to, amount) {
     var s = load();
-    if (!s.me || to === s.me || !player(s, to)) return home();
-    if (amount > s.balance) {
+    var all = to === '*';
+    var receivers = all ? others(s) : others(s).filter(function (p) { return p.id === to; });
+    if (!s.me || !receivers.length) return home();
+    var total = amount * receivers.length;
+    if (total > s.balance) {
       $('amountError').textContent = t('notEnoughHave', { amount: money(s.balance) });
       return;
     }
     var id = newId();
-    s.balance -= amount;
+    s.balance -= total;
     s.history.push({
-      id: id, type: 'sent', amount: amount, ts: Date.now(), pending: true, to: to, who: nameOf(s, to),
-      code: encode({ gameId: s.gameId, id: id, type: 'transfer', amount: amount, sender: nameOf(s, s.me), to: to, toName: nameOf(s, to) })
+      id: id, type: 'sent', amount: total, each: amount, ts: Date.now(), pending: true, to: to, who: namesOf(receivers),
+      code: encode({ gameId: s.gameId, id: id, type: 'transfer', amount: amount, sender: nameOf(s, s.me),
+        to: to, toName: all ? '' : receivers[0].name, players: all ? pairs(receivers) : undefined })
     });
     if (save(s)) showCode(id);
   }
@@ -13803,7 +13911,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!s.me) return message(t('joinFirstTitle'), t('joinFirst'));
     if (code.gameId !== s.gameId) return message(t('wrongGameTitle'), t('wrongGame'));
 
-    if (code.to !== s.me) {
+    var forMe = code.recipients ? code.recipients.some(function (p) { return p.id === s.me; }) : code.to === s.me;
+    if (!forMe) {
       var mine = s.history.some(function (e) { return e.id === code.id && e.type === 'sent'; });
       if (mine) return message(t('ownTitle'), t('own', { name: code.toName }), s.balance);
       return message(t('cheaterTitle'), t(code.type === 'set' ? 'cheaterSet' : 'cheaterPay', { name: code.toName }));
@@ -13977,6 +14086,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   $('startGame').onclick = startGame;
   $('addForm').onsubmit = addPlayer;
   $('startInput').oninput = typeStart;
+  $('goInput').oninput = typeGo;
+  $('goInput').onchange = saveGo;
+  $('rosterBack').onclick = function () { if (saveGo()) home(); };
   $('rosterJoin').onclick = showJoinCode;
   $('editPlayers').onclick = showRoster;
   $('showJoin').onclick = showJoinCode;

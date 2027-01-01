@@ -367,6 +367,88 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     else check('light background unchanged', [r, g, b].join() === '205,230,208');
   }
 
+  // ---- paying everyone, and the GO amount
+  {
+    const bk = await phone('all-bank'), ida = await phone('ida'), jo = await phone('jo');
+    const amountErr = p => p.textContent('#amountError');
+    await click(bk,'#chooseBank'); await click(bk,'#startGame');
+    check('GO amount filled in with M200', await bk.inputValue('#goInput')==='200');
+    await add(bk,'Ida'); await add(bk,'Jo'); await add(bk,'Kim');
+    await bk.locator('#rosterList li', { hasText:'Kim' }).locator('text=That\'s me').click();
+    for (const bad of ['', '0', 'abc', '1.5']) {
+      await bk.fill('#goInput', bad); await click(bk,'#rosterJoin');
+      check(`GO amount "${bad}" refused`, await visible(bk)==='roster' && !(await state(bk)).started);
+    }
+    await bk.fill('#goInput','300'); await bk.reload();
+    check('GO amount survives reload', await bk.inputValue('#goInput')==='300');
+    await click(bk,'#rosterJoin'); const j = await snap(bk);
+    await joinAs(ida, j, 'Ida'); await joinAs(jo, j, 'Jo'); await click(bk,'#codeDone');
+    check('Pass GO button shows the amount', await bk.textContent('#goBadge')==='+M300');
+    await click(bk,'#passGo');
+    check('no "Everyone" for Pass GO', await bk.locator('#pickerList .all').count()===0);
+    await pick(bk,'Ida'); await photo(ida, await snap(bk)); await ok(ida);
+    check('Pass GO pays the chosen amount', await bal(ida)===1800);
+    await click(bk,'#codeDone'); await click(bk,'#passGo'); await pick(bk,'Kim (me)');
+    check("banker's own GO uses it too", await bal(bk)===1800);
+
+    await click(bk,'#editPlayers');
+    check('GO can be changed mid-game', await bk.isVisible('#goInput') && await bk.inputValue('#goInput')==='300');
+    await bk.fill('#goInput',''); await click(bk,'#rosterBack');
+    check('empty GO is not saved', await visible(bk)==='roster' && (await state(bk)).go===300);
+    await bk.fill('#goInput','400'); await click(bk,'#rosterBack');
+    check('new GO amount applies', await bk.textContent('#goBadge')==='+M400' && (await state(bk)).go===400);
+
+    // bank pays everyone, banker included
+    await click(bk,'#bankCharge'); check('no "Everyone" for Charge', await bk.locator('#pickerList .all').count()===0); await click(bk,'#pickerClose');
+    await click(bk,'#bankPay'); await shot(bk,'all-picker'); await click(bk,'#pickerList .all'); await key(bk,50);
+    check('total shown to the bank', (await bk.textContent('#amountHint'))==='M50 each to 3 players: M150 in total.');
+    await click(bk,'#amountSubmit'); const bankAll = await snap(bk); await shot(bk,'all-code');
+    check('banker is paid at once', await bal(bk)===1850 && await bk.textContent('#codeTitle')==='Everyone gets M50' && (await bk.textContent('#codeHint')).startsWith('For Ida, Jo.'));
+    await photo(ida, bankAll); await ok(ida); await photo(jo, bankAll); await ok(jo);
+    check('each player is paid from one code', await bal(ida)===1850 && await bal(jo)===1550);
+    await photo(ida, bankAll);
+    check('only once each', await title(ida)==='Already scanned' && await bal(ida)===1850); await ok(ida);
+    await click(bk,'#codeDone'); await click(bk,'nav [data-tab=wallet]');
+    await photo(bk, bankAll);
+    check('banker cannot scan it for a second payment', await bal(bk)===1850); await ok(bk);
+
+    // a player pays everyone
+    await click(ida,'#payPlayer'); await click(ida,'#pickerList .all'); await key(ida,1000);
+    await click(ida,'#amountSubmit');
+    check('the total has to be affordable, not just one share', (await amountErr(ida)).startsWith('Not enough') && await bal(ida)===1850);
+    await key(ida,100);
+    check('total shown to the player', (await ida.textContent('#amountHint')).endsWith('M100 each to 2 players: M200 in total.') && await ida.textContent('#amountSubmit')==='Pay everyone M100');
+    await shot(ida,'all-keypad');
+    await click(ida,'#amountSubmit'); const idaAll = await snap(ida);
+    check('payer is charged the total', await bal(ida)===1650);
+    await click(ida,'#codeLater');
+    check('reminder for a payment to everyone', (await ida.textContent('#pending')).includes('Has everyone scanned your M100 payment?'));
+    check('history shows it', (await ida.textContent('#playerRecent')).includes('Paid everyone M100 each'));
+    await photo(ida, idaAll); check('payer cannot scan it', await title(ida)==='Your own code' && await bal(ida)===1650); await ok(ida);
+    await photo(jo, idaAll); await ok(jo); await photo(bk, idaAll); await ok(bk);
+    check('everyone else receives one share', await bal(jo)===1650 && await bal(bk)===1950);
+    await photo(jo, idaAll); check('once only', await title(jo)==='Already scanned' && await bal(jo)===1650); await ok(jo);
+
+    // someone added afterwards wasn't part of it
+    await click(bk,'nav [data-tab=home]'); await click(bk,'#editPlayers'); await add(bk,'Lu'); await click(bk,'#rosterJoin');
+    const j2 = await snap(bk); await click(bk,'#codeDone');
+    const lu = await phone('lu'); await joinAs(lu, j2, 'Lu');
+    await photo(lu, idaAll);
+    check('latecomer is not paid by an earlier code', await title(lu)==="Don't be a cheater!" && await text(lu)==='This payment is for Jo, Kim.' && await bal(lu)===1500); await ok(lu);
+
+    await click(jo,'[data-lang=es]'); await click(jo,'#payPlayer');
+    check('Everyone in Spanish', await jo.textContent('#pickerList .all')==='Todos'); await click(jo,'#pickerList .all'); await key(jo,10);
+    check('keypad in Spanish', await jo.textContent('#amountSubmit')==='Pagar a todos M10' && (await jo.textContent('#amountHint')).includes('en total'));
+    await click(jo,'#amountSubmit'); await snap(jo);
+    check('code screen in Spanish', await jo.textContent('#codeTitle')==='Cada uno recibe M10' && await jo.textContent('#codeDone')==='Todos lo escanearon');
+
+    // with two players, "Everyone" would just be the other one
+    const duo = await phone('duo'), mo = await phone('mo');
+    await click(duo,'#chooseBank'); await click(duo,'#startGame'); await add(duo,'Mo'); await add(duo,'Ned'); await click(duo,'#rosterJoin');
+    await joinAs(mo, await snap(duo), 'Mo'); await click(mo,'#payPlayer');
+    check('no "Everyone" for a two-player game', await mo.locator('#pickerList .all').count()===0);
+  }
+
   check('no page errors', errors.length===0, errors.join('; '));
   check('no outside requests', external.length===0, external.join(' '));
   console.log(fails ? fails+' FAILED' : 'ALL PASSED');
