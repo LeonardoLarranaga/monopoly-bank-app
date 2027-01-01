@@ -2,7 +2,7 @@
 
 A phone web app that replaces Monopoly paper money. Money moves by scanning QR codes.
 
-`index.html` is the whole app.
+`index.html` is the whole app. `apple-touch-icon.png` beside it is only the home screen icon.
 
 ## Put it online
 Either host works. The camera needs the `https://` address.
@@ -12,7 +12,7 @@ Either host works. The camera needs the `https://` address.
 2. In Settings, Pages, choose "Deploy from a branch", then `main` and `/ (root)`.
 
 **Netlify**
-1. Copy `index.html` into an empty folder.
+1. Copy `index.html` and `apple-touch-icon.png` into an empty folder.
 2. Sign in and drag that folder onto https://app.netlify.com/drop
 
 ## Play
@@ -32,6 +32,7 @@ The EN / ES switch in the banner sets each phone's language. Phones set to Spani
 Edit `src/app.html`, then run `node build.js` to rebuild `index.html`.
 Text is in the `TEXT` table there, as English and Spanish pairs.
 The sound is `sounds/received.mp3`; replace the file and rebuild to change it.
+The logo is `logo.svg`, also built into the page.
 The build inlines what is in `vendor/`: qrcode-generator (MIT), jsQR (Apache-2.0), the Oswald and
 Inter fonts (SIL OFL) and Font Awesome icons (CC BY 4.0).
 

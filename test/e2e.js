@@ -607,6 +607,17 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     check('Pass GO cancelled', (await state(bk)).issued.at(-1).cancelled);
   }
 
+  // ---- the logo
+  {
+    const p = await phone('logo');
+    const box = await p.locator('header .logo').boundingBox();
+    check('logo shown in the banner', box && box.width===33 && box.height===33, JSON.stringify(box));
+    const icon = await p.evaluate(async () => { const img = new Image(); img.src = document.querySelector('link[rel=icon]').href; await img.decode(); return img.naturalWidth; });
+    check('tab icon is a readable SVG', icon > 0);
+    check('home screen icon file is there', fs.existsSync(path.join(__dirname, '..', 'apple-touch-icon.png')));
+    await shot(p, 'logo');
+  }
+
   check('no page errors', errors.length===0, errors.join('; '));
   check('no outside requests', external.length===0, external.join(' '));
   console.log(fails ? fails+' FAILED' : 'ALL PASSED');

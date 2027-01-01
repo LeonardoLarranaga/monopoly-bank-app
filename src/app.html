@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#ED1B24">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-title" content="Monopoly Bank">
+<link rel="icon" type="image/svg+xml" href="@@FAVICON@@">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Monopoly Bank</title>
 <style>
 /*@@FONTS@@*/
@@ -61,7 +63,8 @@ header {
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .tile { background: var(--cream); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; box-shadow: var(--hard-sm); display: flex; align-items: center; justify-content: center; flex: none; }
-.brand .tile { width: 36px; height: 36px; }
+.brand .tile { width: 40px; height: 40px; }
+.brand .logo { width: 33px; height: 33px; }
 .brand h1 { font-size: 21px; line-height: 1; text-shadow: 1px 1px 0 var(--ink); }
 .brand small { display: flex; flex-wrap: wrap; gap: 6px; height: 17px; overflow: hidden; margin-top: 4px; font-size: 10px; font-weight: 600; }
 .brand small > span { white-space: nowrap; }
@@ -223,7 +226,7 @@ button.link { background: none; border: 0; box-shadow: none; color: var(--error)
 <div id="app">
   <header>
     <div class="brand">
-      <div class="tile"><svg class="icon" style="width:22px;height:22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v2H5v-2zm2-11a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v7h2a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2h2V6zm2 1v6h6V7H9z"/></svg></div>
+      <div class="tile"><!--@@LOGO@@--></div>
       <div>
         <h1>Monopoly Bank</h1>
         <small><span class="pill" id="rolePill"></span><span class="rules">• <span data-i18n="classicRules">Classic Rules</span></span></small>
