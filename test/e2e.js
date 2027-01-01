@@ -290,6 +290,36 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     }
   }
 
+  // ---- choosing the starting balance
+  {
+    const bk = await phone('start-bank'), amy = await phone('amy');
+    await click(bk,'#chooseBank'); await click(bk,'#startGame');
+    check('starting balance is asked, M1,500 filled in', await bk.isVisible('#startInput') && await bk.inputValue('#startInput')==='1,500');
+    await bk.fill('#startInput','2000');
+    await add(bk,'Amy'); await add(bk,'Bo');
+    check('typed amount stays while adding names', await bk.inputValue('#startInput')==='2000');
+    await bk.reload();
+    check('typed amount survives reload', await bk.inputValue('#startInput')==='2,000');
+    for (const bad of ['', '0', '1.5', '-5', 'abc', '1000001']) {
+      await bk.fill('#startInput', bad); await click(bk,'#rosterJoin');
+      check(`starting balance "${bad}" refused`, await visible(bk)==='roster' && (await bk.textContent('#startError')).length>0 && !(await state(bk)).started);
+    }
+    await bk.fill('#startInput','2.500'); await bk.locator('#rosterList li', { hasText:'Bo' }).locator('text=That\'s me').click();
+    await shot(bk,'start-field');
+    await click(bk,'#rosterJoin');
+    const j = await snap(bk);
+    check('banker starts with the chosen amount', await bal(bk)===2500);
+    await joinAs(amy, j, 'Amy');
+    check('player starts with the chosen amount', await bal(amy)===2500 && await amy.textContent('#balance')==='M2,500');
+    await click(bk,'#codeDone'); await click(bk,'#editPlayers');
+    check('fixed once the game starts', !(await bk.isVisible('#startInput')) && await bk.textContent('#startShown')==='Starting balance: M2,500');
+    await click(bk,'[data-lang=es]');
+    check('shown in Spanish', await bk.textContent('#startShown')==='Saldo inicial: M2,500');
+    await add(bk,'Cy'); await click(bk,'#rosterJoin'); const j2 = await snap(bk);
+    const cy = await phone('cy'); await joinAs(cy, j2, 'Cy');
+    check('late player gets the same amount', await bal(cy)===2500);
+  }
+
   check('no page errors', errors.length===0, errors.join('; '));
   check('no outside requests', external.length===0, external.join(' '));
   console.log(fails ? fails+' FAILED' : 'ALL PASSED');

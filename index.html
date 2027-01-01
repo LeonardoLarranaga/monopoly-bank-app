@@ -197,6 +197,9 @@ video { display: block; width: 100%; aspect-ratio: 1; max-height: 52vh; object-f
 .addrow input[type=text] { flex: 1; min-width: 0; font-size: 18px; min-height: 50px; }
 .addrow button { width: auto; flex: none; }
 button:disabled { opacity: .45; cursor: default; }
+.money-field { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.money-field .m { font-size: 28px; }
+.money-field input[type=text] { flex: 1; min-width: 0; }
 </style>
 </head>
 <body>
@@ -272,6 +275,15 @@ button:disabled { opacity: .45; cursor: default; }
             <button class="blue" type="submit" data-i18n="add">Add</button>
           </form>
           <div class="error" id="nameError" role="alert"></div>
+          <div id="startField">
+            <label class="kicker" for="startInput" data-i18n="startingBalance">Starting balance</label>
+            <div class="money-field">
+              <span class="m" aria-hidden="true">M</span>
+              <input type="text" id="startInput" inputmode="numeric" maxlength="9" autocomplete="off">
+            </div>
+            <div class="error" id="startError" role="alert"></div>
+          </div>
+          <p class="muted" id="startShown"></p>
           <button class="green big" id="rosterJoin"><svg class="icon"><use href="#i-qrcode"/></svg><span data-i18n="showJoin">Show join code</span></button>
           <button id="rosterBack" data-home data-i18n="back">Back</button>
         </div>
@@ -12873,6 +12885,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // Each entry is [English, Spanish].
   var TEXT = {
     language: ['Language', 'Idioma'],
+    startingBalance: ['Starting balance', 'Saldo inicial'],
+    startingIs: ['Starting balance: {amount}', 'Saldo inicial: {amount}'],
+    badStart: ['Enter a whole amount from {min} to {max}.', 'Escribe una cantidad entera entre {min} y {max}.'],
     classicRules: ['Classic Rules', 'Reglas clásicas'],
     bank: ['Bank', 'Banco'],
     player: ['Player', 'Jugador'],
@@ -13089,7 +13104,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // players: everyone in the game. me: which of them this phone is.
   // history: this phone's own money. issued: codes made by the bank.
   function blank() {
-    return { role: null, gameId: null, started: false, players: [], nextId: 1, me: null,
+    return { role: null, gameId: null, started: false, start: START_BALANCE, players: [], nextId: 1, me: null,
       balance: 0, history: [], issued: [], used: [] };
   }
 
@@ -13097,7 +13112,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
-      if (s && Array.isArray(s.history) && Array.isArray(s.used) && Array.isArray(s.players)) return s;
+      if (s && Array.isArray(s.history) && Array.isArray(s.used) && Array.isArray(s.players)) {
+        if (!s.start) s.start = START_BALANCE; // saved before this could be chosen
+        return s;
+      }
     } catch (e) {}
     return blank();
   }
@@ -13394,11 +13412,35 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('addForm').hidden = s.players.length >= MAX_PLAYERS;
     $('rosterJoin').disabled = s.players.length < 2;
     $('rosterBack').hidden = !s.started;
+    // Chosen during setup, fixed once the game has started.
+    $('startField').hidden = s.started;
+    $('startShown').hidden = !s.started;
+    $('startShown').textContent = t('startingIs', { amount: money(s.start) });
+    $('startError').textContent = '';
     if (view !== 'roster') {
+      $('startInput').value = s.start.toLocaleString('en-US');
       $('nameInput').value = '';
       $('nameError').textContent = '';
       show('roster');
     }
+  }
+
+  // Whole money, with or without thousands separators. Null if it isn't a usable amount.
+  function readStart() {
+    var raw = $('startInput').value.trim();
+    if (!/^(\d+|\d{1,3}([.,]\d{3})+)$/.test(raw)) return null;
+    var n = Number(raw.replace(/[.,]/g, ''));
+    return n >= 1 && n <= MAX_AMOUNT ? n : null;
+  }
+
+  // Kept as it is typed, so it survives a reload.
+  function typeStart() {
+    $('startError').textContent = '';
+    var n = readStart();
+    var s = load();
+    if (n === null || s.role !== 'bank' || s.started) return;
+    s.start = n;
+    save(s);
   }
 
   function addPlayer(ev) {
@@ -13512,8 +13554,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (s.role !== 'bank') return home();
     if (!s.started) {
       if (s.players.length < 2) return showRoster();
+      var start = readStart();
+      if (start === null) {
+        $('startError').textContent = t('badStart', { min: money(1), max: money(MAX_AMOUNT) });
+        $('startInput').focus();
+        return;
+      }
+      s.start = start;
       s.started = true;
-      if (s.me) openWallet(s, s.me, START_BALANCE);
+      if (s.me) openWallet(s, s.me, s.start);
       if (!save(s)) return;
     }
     tab = 'home';
@@ -13523,7 +13572,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       color: 'var(--green)',
       title: t('joinCode'),
       hint: t('joinHint'),
-      code: encode({ gameId: s.gameId, id: 'join', type: 'join', amount: START_BALANCE, sender: 'Bank',
+      code: encode({ gameId: s.gameId, id: 'join', type: 'join', amount: s.start, sender: 'Bank',
         players: s.players.map(function (p) { return [p.id, p.name]; }), banker: s.me || undefined })
     });
   }
@@ -13603,7 +13652,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     openPicker(t('whichOne'), 'blue', s.players, t('addUnderPlayers'), function (id) {
       var now = load();
       if (now.role !== 'bank' || now.me) return home();
-      openWallet(now, id, START_BALANCE);
+      openWallet(now, id, now.start);
       if (save(now)) {
         tab = 'wallet';
         home();
@@ -13913,6 +13962,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   $('choosePlayer').onclick = function () { show('joinIntro'); };
   $('startGame').onclick = startGame;
   $('addForm').onsubmit = addPlayer;
+  $('startInput').oninput = typeStart;
   $('rosterJoin').onclick = showJoinCode;
   $('editPlayers').onclick = showRoster;
   $('showJoin').onclick = showJoinCode;

@@ -16,7 +16,8 @@ Either host works. The camera needs the `https://` address.
 2. Sign in and drag that folder onto https://app.netlify.com/drop
 
 ## Play
-1. The banker chooses Bank, adds 2 to 8 names (tap "That's me" if also playing) and shows the join code.
+1. The banker chooses Bank, adds 2 to 8 names (tap "That's me" if also playing), sets the starting
+   balance (M1,500 unless changed) and shows the join code.
 2. Each player chooses Player, scans it and taps their name.
 3. Every code is for one player. Other phones refuse it.
 
