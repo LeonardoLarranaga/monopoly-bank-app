@@ -1,1 +1,30 @@
 # monopoly-bank-app
+
+A phone web app that replaces Monopoly paper money. Money moves by scanning QR codes.
+
+`index.html` is the whole app.
+
+## Put it online
+Either host works. The camera needs the `https://` address.
+
+**GitHub Pages** (the repository must be public on a free account)
+1. `index.html` is already at the top level of this repository.
+2. In Settings, Pages, choose "Deploy from a branch", then `main` and `/ (root)`.
+
+**Netlify**
+1. Copy `index.html` into an empty folder.
+2. Sign in and drag that folder onto https://app.netlify.com/drop
+
+## Play
+1. The banker chooses Bank, adds 2 to 8 names (tap "That's me" if also playing) and shows the join code.
+2. Each player chooses Player, scans it and taps their name.
+3. Every code is for one player. Other phones refuse it.
+
+## Change it
+Edit `src/app.html`, then run `node build.js` to rebuild `index.html`.
+The build inlines what is in `vendor/`: qrcode-generator (MIT), jsQR (Apache-2.0), the Oswald and
+Inter fonts (SIL OFL) and Font Awesome icons (CC BY 4.0).
+
+## Test it
+`node test/e2e.js` plays a game across several browser sessions. It needs Node and
+[Playwright](https://playwright.dev) with Chromium.

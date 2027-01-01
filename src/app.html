@@ -1,0 +1,1358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ED1B24">
+<meta name="apple-mobile-web-app-title" content="Monopoly Bank">
+<title>Monopoly Bank</title>
+<style>
+/*@@FONTS@@*/
+:root {
+  color-scheme: light;
+  --board: #CDE6D0; --cream: #FFFDF7; --red: #ED1B24; --gold: #F7C948; --green: #1FB25A;
+  --blue: #0072BB; --ink: #111; --muted: #66665f;
+  --hard: 4px 4px 0 #111; --hard-sm: 2px 2px 0 #111; --hard-lg: 6px 6px 0 #111;
+  --display: Oswald, 'Arial Narrow', sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; color: var(--ink); font: 14px/1.4 Inter, system-ui, sans-serif;
+  background-color: var(--board);
+  background-image: radial-gradient(rgba(17,17,17,.06) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+input { -webkit-user-select: text; user-select: text; }
+#app { display: flex; flex-direction: column; height: 100%; height: 100dvh; max-width: 440px; margin: 0 auto; position: relative; overflow: hidden; }
+@media (min-width: 600px) { #app { border-left: 3px solid var(--ink); border-right: 3px solid var(--ink); } }
+h1, h2, h3, p { margin: 0; }
+.display, h1, h2, h3, button, .label { font-family: var(--display); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.icon { width: 1.1em; height: 1.1em; fill: currentColor; flex: none; vertical-align: -.15em; }
+
+/* Currency symbol: M with two strikes */
+.m { position: relative; display: inline-block; font-family: var(--display); font-weight: 700; line-height: 1; margin: 0 .08em 0 .12em; }
+.m::before, .m::after { content: ''; position: absolute; left: -10%; right: -10%; height: max(1.5px, .07em); background: currentColor; border-radius: 1px; }
+.m::before { top: 38%; }
+.m::after { top: 62%; }
+
+/* Banner */
+header {
+  background-color: var(--red); color: #fff; border-bottom: 3px solid var(--ink); flex: none;
+  background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.06), rgba(255,255,255,.06) 10px, transparent 10px, transparent 20px);
+  padding: calc(10px + env(safe-area-inset-top)) 14px 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.tile { background: var(--cream); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; box-shadow: var(--hard-sm); display: flex; align-items: center; justify-content: center; flex: none; }
+.brand .tile { width: 36px; height: 36px; }
+.brand h1 { font-size: 21px; line-height: 1; text-shadow: 1px 1px 0 var(--ink); }
+.brand small { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 10px; font-weight: 600; }
+.pill { background: var(--gold); color: var(--ink); border: 1px solid var(--ink); border-radius: 4px; padding: 0 6px; font-weight: 800; text-transform: uppercase; }
+#leaveButton { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 10px; }
+
+main { flex: 1; overflow-y: auto; padding: 14px 14px 24px; -webkit-overflow-scrolling: touch; }
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: rise .22s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Buttons */
+button, .button {
+  font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 15px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; padding: 10px 14px;
+  background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; box-shadow: var(--hard-sm);
+  cursor: pointer; touch-action: manipulation; transition: transform .1s, box-shadow .1s;
+}
+button:active, .button:active { transform: translate(2px, 2px); box-shadow: none; }
+button:focus-visible, .button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.red { background: var(--red); color: #fff; }
+.gold { background: var(--gold); }
+.green { background: var(--green); color: #fff; }
+.blue { background: var(--blue); color: #fff; }
+.cream { background: var(--cream); }
+.big { border-width: 3px; border-radius: 16px; box-shadow: var(--hard); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tall { flex-direction: column; gap: 4px; min-height: 76px; }
+.tall .icon { font-size: 20px; }
+.wide { justify-content: space-between; text-align: left; min-height: 64px; }
+.wide .tile { width: 38px; height: 38px; border-radius: 12px; box-shadow: none; }
+.wide .words { flex: 1; font-size: 18px; line-height: 1.15; }
+.wide .words small { display: block; font: 600 11px Inter, system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+.badge { background: var(--gold); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; box-shadow: var(--hard-sm); padding: 2px 10px; font-size: 16px; }
+.mini { width: auto; min-height: 34px; padding: 2px 10px; font-size: 11px; border-radius: 8px; flex: none; }
+
+/* Cards */
+.card { background: var(--cream); border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--hard); overflow: hidden; }
+.stripe { height: 12px; border-bottom: 2px solid var(--ink); background: var(--red); }
+.pad { padding: 14px; }
+.who { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.who .tile { width: 48px; height: 48px; border-radius: 12px; color: #fff; font: 700 22px var(--display); }
+.who .text { flex: 1; min-width: 0; }
+.who h2 { font-size: 24px; line-height: 1.1; overflow-wrap: anywhere; }
+.kicker { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.well { background: rgba(205,230,208,.5); border: 2px solid var(--ink); border-radius: 12px; padding: 10px; text-align: center; }
+.figure { font-family: var(--display); font-weight: 700; font-size: clamp(42px, 13vw, 52px); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.figure .m { font-size: .72em; margin-right: .1em; }
+.center { text-align: center; }
+.muted { color: var(--muted); font-weight: 500; }
+
+.title-card h2 { font-size: 28px; }
+.title-card .pad { display: grid; gap: 14px; text-align: center; }
+
+.notice { background: var(--gold); border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--hard); padding: 12px; display: grid; gap: 10px; font-weight: 700; margin-bottom: 14px; }
+.notice button { min-height: 44px; font-size: 13px; }
+
+/* Activity and passbook */
+.panel { background: var(--cream); border: 2px solid var(--ink); border-radius: 16px; box-shadow: var(--hard-sm); overflow: hidden; }
+.panel-head { background: var(--ink); color: #fff; padding: 6px 14px; display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+.panel-head h3 { font-size: 13px; }
+.panel-head button { width: auto; min-height: 30px; padding: 2px 4px; background: none; border: 0; box-shadow: none; color: var(--gold); font: 700 11px Inter, system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+.passbook .panel-head { color: var(--gold); }
+ul.entries { list-style: none; margin: 0; padding: 0; }
+.entries li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 2px solid #e5e5e5; }
+.entries li:first-child { border-top: 0; }
+.passbook .entries li { border-top-style: dashed; border-top-color: #d4d4d4; }
+.entries .what { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.entries .when { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
+.entries .sum { font: 700 16px var(--display); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.entries .plus { color: #147a3d; }
+.serrated { height: 12px; border-top: 2px dashed #d4d4d4; background: rgba(205,230,208,.4); }
+.section-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+.section-head h2 { font-size: 20px; }
+.count { font: 700 10px Inter, system-ui, sans-serif; background: var(--cream); border: 2px solid var(--ink); border-radius: 8px; box-shadow: var(--hard-sm); padding: 2px 8px; }
+
+/* Bottom navigation */
+nav { flex: none; background: var(--cream); border-top: 3px solid var(--ink); display: flex; justify-content: space-around; padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); }
+nav button { width: auto; min-width: 96px; min-height: 46px; flex-direction: column; gap: 2px; padding: 4px 14px; font-size: 10px; background: none; border-color: transparent; box-shadow: none; color: #555; }
+nav button .icon { font-size: 16px; }
+nav button[aria-current="page"] { background: var(--red); color: #fff; border-color: var(--ink); box-shadow: var(--hard-sm); transform: translateY(-2px); }
+
+/* Fields, code, camera */
+input[type=text] { font: 700 22px Inter, system-ui, sans-serif; width: 100%; min-height: 56px; padding: 8px 14px; text-align: center; background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; box-shadow: var(--hard-sm); }
+form { display: grid; gap: 12px; }
+.error { color: #C4121A; font-weight: 700; text-align: center; min-height: 1.4em; font-size: 13px; }
+.qr { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 4px; max-width: 320px; width: 100%; margin: 0 auto; }
+.qr canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+video { display: block; width: 100%; aspect-ratio: 1; max-height: 52vh; object-fit: cover; background: #000; border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--hard); }
+
+/* Toast */
+#toast { position: absolute; left: 5%; width: 90%; top: calc(78px + env(safe-area-inset-top)); z-index: 50; pointer-events: none; opacity: 0; transform: translateY(-12px); transition: opacity .3s, transform .3s; }
+#toast.on { opacity: 1; transform: none; }
+.toast-box { background: var(--ink); color: #fff; border-radius: 12px; box-shadow: var(--hard); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+.toast-box .tile { width: 30px; height: 30px; background: var(--gold); box-shadow: none; }
+#toastTitle { font-size: 13px; color: var(--gold); }
+#toastText { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+
+/* Sheet and dialog */
+.scrim { position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.6); display: flex; padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+#sheet { align-items: flex-end; justify-content: center; }
+#dialog { align-items: center; justify-content: center; padding: 20px; z-index: 45; }
+.modal { width: 100%; max-height: 100%; display: flex; flex-direction: column; background: var(--cream); border: 3px solid var(--ink); border-radius: 24px; box-shadow: var(--hard-lg); overflow: hidden; animation: rise .22s ease-out; }
+.modal-head { background: var(--red); color: #fff; border-bottom: 3px solid var(--ink); padding: 8px 12px 8px 16px; display: flex; align-items: center; justify-content: space-between; flex: none; }
+.modal-head h2 { font-size: 18px; display: flex; gap: 8px; align-items: center; }
+.modal-head button { width: 36px; min-height: 36px; padding: 0; border-radius: 8px; }
+.modal-head.gold { background: var(--gold); color: var(--ink); }
+.modal-head.blue { background: var(--blue); }
+.sheet-body { padding: 12px 14px 14px; overflow-y: auto; display: grid; gap: 10px; }
+.sheet-body .well { padding: 6px; }
+.sheet-body .figure { font-size: 38px; }
+#amountHint { font-size: 11px; font-weight: 600; min-height: 1.4em; }
+#amountError { font-size: 12px; min-height: 1.3em; margin: -4px 0; }
+.chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.chips button { gap: 0; min-height: 36px; padding: 2px; font-size: 13px; border-radius: 8px; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keys button { min-height: 46px; font-size: 19px; padding: 2px; }
+.keys .aux { background: #e5e5e5; font-size: 14px; }
+#dialog .modal { padding: 20px; text-align: center; gap: 10px; border-radius: 18px; overflow-y: auto; }
+#dialog .tile { width: 48px; height: 48px; border-radius: 12px; margin: 0 auto; font-size: 20px; background: var(--red); color: #fff; }
+#dialog h2 { font-size: 21px; }
+#picker { align-items: flex-end; justify-content: center; }
+.names { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.names button { justify-content: flex-start; min-height: 56px; text-align: left; overflow-wrap: anywhere; min-width: 0; }
+.dot { width: 30px; height: 30px; flex: none; border: 2px solid var(--ink); border-radius: 8px; color: #fff; font: 700 15px var(--display); display: flex; align-items: center; justify-content: center; }
+.roster { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: left; }
+.roster li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.roster .who-name { flex: 1; min-width: 0; font: 700 17px var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+.addrow { display: flex; gap: 8px; }
+.addrow input[type=text] { flex: 1; min-width: 0; font-size: 18px; min-height: 50px; }
+.addrow button { width: auto; flex: none; }
+button:disabled { opacity: .45; cursor: default; }
+</style>
+</head>
+<body>
+<!--@@ICONS@@-->
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="tile"><svg class="icon" style="width:22px;height:22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v2H5v-2zm2-11a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v7h2a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2h2V6zm2 1v6h6V7H9z"/></svg></div>
+      <div>
+        <h1>Monopoly Bank</h1>
+        <small><span class="pill" id="rolePill"></span><span>• Classic Rules</span></small>
+      </div>
+    </div>
+    <button class="cream" id="leaveButton" aria-label="Leave game" hidden><svg class="icon"><use href="#i-rotate-right"/></svg></button>
+  </header>
+
+  <main>
+    <noscript><p class="notice">This app needs JavaScript.</p></noscript>
+    <p id="storageWarning" class="notice" hidden>This browser isn't saving data. Turn off Private Browsing, then reload.</p>
+
+    <section class="view" data-view="start" hidden>
+      <div class="card title-card">
+        <div class="stripe"></div>
+        <div class="pad">
+          <h2>New game</h2>
+          <p class="muted">One phone is the bank. Everyone else is a player.</p>
+          <button class="red big" id="chooseBank"><svg class="icon"><use href="#i-building-columns"/></svg>Bank</button>
+          <button class="green big" id="choosePlayer"><svg class="icon"><use href="#i-qrcode"/></svg>Player</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-view="newBank" hidden>
+      <div class="card title-card">
+        <div class="stripe"></div>
+        <div class="pad">
+          <h2>Bank</h2>
+          <p class="muted">Add everyone's name, then they join by scanning a code on this phone.</p>
+          <button class="green big" id="startGame">Start a new game</button>
+          <button data-home>Back</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-view="joinIntro" hidden>
+      <div class="card title-card">
+        <div class="stripe" style="background:var(--green)"></div>
+        <div class="pad">
+          <h2>Join a game</h2>
+          <p class="muted">Ask the banker to show the join code, then scan it.</p>
+          <button class="green big" id="scanJoin"><svg class="icon"><use href="#i-camera"/></svg>Scan join code</button>
+          <button data-home>Back</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-view="roster" hidden>
+      <div class="card title-card">
+        <div class="stripe" style="background:var(--blue)"></div>
+        <div class="pad">
+          <h2>Players</h2>
+          <p class="muted" id="rosterHint"></p>
+          <ul class="roster" id="rosterList"></ul>
+          <form id="addForm" class="addrow" autocomplete="off">
+            <input type="text" id="nameInput" maxlength="16" placeholder="Name" aria-label="Player name" enterkeyhint="done">
+            <button class="blue" type="submit">Add</button>
+          </form>
+          <div class="error" id="nameError" role="alert"></div>
+          <button class="green big" id="rosterJoin"><svg class="icon"><use href="#i-qrcode"/></svg>Show join code</button>
+          <button id="rosterBack" data-home>Back</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-view="pick" hidden>
+      <div class="card title-card">
+        <div class="stripe" style="background:var(--green)"></div>
+        <div class="pad">
+          <h2>Who are you?</h2>
+          <div class="names" id="pickList"></div>
+          <p class="muted">Not listed? Ask the banker to add you, then scan again.</p>
+          <button data-home>Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Player -->
+    <section class="view" data-view="player" hidden>
+      <div id="pending" hidden></div>
+      <div class="card">
+        <div class="stripe" id="playerStripe"></div>
+        <div class="pad">
+          <div class="who">
+            <div class="tile" id="playerToken" aria-hidden="true"></div>
+            <div class="text"><div class="kicker" id="playerKicker"></div><h2 id="playerName"></h2></div>
+          </div>
+          <div class="well">
+            <div class="kicker">Available cash balance</div>
+            <div class="figure" id="balance"></div>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="red big tall" id="payPlayer"><svg class="icon"><use href="#i-paper-plane"/></svg>Pay a player</button>
+        <button class="gold big tall" id="scanCode"><svg class="icon"><use href="#i-qrcode"/></svg>Scan a code</button>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Recent activity</h3><button data-tab="ledger">View all</button></div>
+        <ul class="entries" id="playerRecent"></ul>
+      </div>
+    </section>
+
+    <!-- Bank -->
+    <section class="view" data-view="bank" hidden>
+      <button class="green big wide" id="passGo">
+        <span class="tile"><svg class="icon"><use href="#i-arrow-right-long"/></svg></span>
+        <span class="words">Pass GO!<small>Pay a player their salary</small></span>
+        <span class="badge">+<span class="m">M</span>200</span>
+      </button>
+      <div class="row">
+        <button class="red big tall" id="bankPay"><svg class="icon"><use href="#i-paper-plane"/></svg>Pay</button>
+        <button class="gold big tall" id="bankCharge"><svg class="icon"><use href="#i-receipt"/></svg>Charge</button>
+      </div>
+      <div class="row">
+        <button class="cream" id="bankSet"><svg class="icon"><use href="#i-pen-to-square"/></svg>Set balance</button>
+        <button class="cream" id="showJoin"><svg class="icon"><use href="#i-qrcode"/></svg>Join code</button>
+      </div>
+      <button class="cream" id="editPlayers">Players</button>
+      <button class="blue big" id="playToo"><svg class="icon"><use href="#i-wallet"/></svg>Play on this phone too</button>
+      <div class="panel">
+        <div class="panel-head"><h3>Recent codes</h3><button data-tab="ledger">View all</button></div>
+        <ul class="entries" id="bankRecent"></ul>
+      </div>
+    </section>
+
+    <!-- Passbook (both roles) -->
+    <section class="view" data-view="ledger" hidden>
+      <div class="section-head"><h2>Bank passbook</h2><span class="count" id="ledgerCount"></span></div>
+      <div class="panel passbook" id="walletBook">
+        <div class="panel-head"><h3 id="walletTitle"></h3></div>
+        <ul class="entries" id="ledgerList"></ul>
+        <div class="serrated"></div>
+      </div>
+      <div class="panel passbook" id="bankBook">
+        <div class="panel-head"><h3>Codes issued</h3></div>
+        <ul class="entries" id="issuedList"></ul>
+        <div class="serrated"></div>
+      </div>
+    </section>
+
+    <section class="view" data-view="code" hidden>
+      <div class="card title-card">
+        <div class="stripe" id="codeStripe"></div>
+        <div class="pad">
+          <h2 id="codeTitle"></h2>
+          <div class="qr" id="qr"></div>
+          <p class="muted" id="codeHint"></p>
+          <button class="green big" id="codeDone"></button>
+          <button id="codeLater" data-home>Not yet, keep the code</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" data-view="scan" hidden>
+      <div class="section-head"><h2>Scan a code</h2></div>
+      <video id="video" playsinline muted autoplay></video>
+      <p class="center muted" id="scanStatus" role="status"></p>
+      <label class="button gold" for="photoInput"><svg class="icon"><use href="#i-image"/></svg>Use a photo instead</label>
+      <button data-home>Cancel</button>
+    </section>
+  </main>
+
+  <nav id="nav" hidden>
+    <button data-tab="home"><svg class="icon"><use id="homeIcon" href="#i-house"/></svg><span id="homeLabel">Home</span></button>
+    <button data-tab="wallet" id="walletTab" hidden><svg class="icon"><use href="#i-wallet"/></svg>My money</button>
+    <button data-tab="ledger"><svg class="icon"><use href="#i-receipt"/></svg>Ledger</button>
+  </nav>
+
+  <div id="toast" role="status">
+    <div class="toast-box">
+      <span class="tile"><svg class="icon"><use href="#i-check"/></svg></span>
+      <div><h3 id="toastTitle"></h3><div id="toastText"></div></div>
+    </div>
+  </div>
+
+  <div class="scrim" id="sheet" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="amountTitle">
+      <div class="modal-head" id="sheetHead">
+        <h2><svg class="icon"><use id="amountIcon" href="#i-paper-plane"/></svg><span id="amountTitle"></span></h2>
+        <button class="cream" id="sheetClose" aria-label="Close"><svg class="icon"><use href="#i-xmark"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="well">
+          <div class="kicker">Amount</div>
+          <div class="figure" id="amountDisplay" aria-live="polite"></div>
+          <div id="amountHint"></div>
+        </div>
+        <div class="chips">
+          <button data-chip="50"></button><button data-chip="100"></button><button data-chip="200"></button><button data-chip="500"></button>
+        </div>
+        <div class="keys">
+          <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+          <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+          <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+          <button class="aux" data-key="clear">Clear</button><button data-key="0">0</button>
+          <button class="aux" data-key="back" aria-label="Delete last digit"><svg class="icon"><use href="#i-delete-left"/></svg></button>
+        </div>
+        <div class="error" id="amountError" role="alert"></div>
+        <button class="big" id="amountSubmit"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="picker" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+      <div class="modal-head" id="pickerHead">
+        <h2 id="pickerTitle"></h2>
+        <button class="cream" id="pickerClose" aria-label="Close"><svg class="icon"><use href="#i-xmark"/></svg></button>
+      </div>
+      <div class="sheet-body">
+        <div class="names" id="pickerList"></div>
+        <p class="center muted" id="pickerHint"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrim" id="dialog" hidden>
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogText">
+      <div class="tile"><svg class="icon"><use href="#i-triangle-exclamation"/></svg></div>
+      <h2 id="dialogTitle"></h2>
+      <p class="muted" id="dialogText"></p>
+      <div class="figure" id="dialogBalance"></div>
+      <div id="dialogButtons" class="row">
+        <button id="dialogCancel">Cancel</button>
+        <button class="red" id="dialogOk"></button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="photoInput" accept="image/*" hidden>
+</div>
+
+<script>
+/*@@QRCODE@@*/
+</script>
+<script>
+/*@@JSQR@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'monopolyBank.v2';
+  var MARK = 'MB2';
+  var START_BALANCE = 1500;
+  var GO_AMOUNT = 200;
+  var MAX_AMOUNT = 1000000;
+  var MAX_PLAYERS = 8;
+  var TYPES = ['join', 'pay', 'charge', 'transfer', 'set'];
+  var COLORS = ['#ED1B24', '#0072BB', '#1FB25A', '#F7941D', '#D93A96', '#955436', '#5B3F99', '#00857C'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+
+  var view = 'start';
+  var tab = 'home';          // 'home' | 'wallet' (bank who also plays) | 'ledger'
+  var joining = null;        // join code waiting for the player to pick a name
+  var amountAction = null;   // 'pay' | 'charge' | 'set' | 'transfer'
+  var amountTarget = null;   // player id the amount is for
+  var digits = '';           // amount typed on the keypad
+  var shownCodeId = null;
+  var dialogAction = null;
+  var toastTimer = null;
+
+  // ---------- storage ----------
+
+  // players: everyone in the game. me: which of them this phone is.
+  // history: this phone's own money. issued: codes made by the bank.
+  function blank() {
+    return { role: null, gameId: null, started: false, players: [], nextId: 1, me: null,
+      balance: 0, history: [], issued: [], used: [] };
+  }
+
+  // Always read fresh before changing anything, so a second tab can't undo a change.
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.history) && Array.isArray(s.used) && Array.isArray(s.players)) return s;
+    } catch (e) {}
+    return blank();
+  }
+
+  function save(s) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(s));
+      return true;
+    } catch (e) {
+      $('storageWarning').hidden = false;
+      message('Not saved', "This phone couldn't save, so nothing changed.");
+      return false;
+    }
+  }
+
+  function player(s, id) { return s.players.filter(function (p) { return p.id === id; })[0]; }
+  function nameOf(s, id) { var p = player(s, id); return p ? p.name : ''; }
+  function colorOf(s, id) {
+    var i = s.players.map(function (p) { return p.id; }).indexOf(id);
+    return COLORS[Math.max(i, 0) % COLORS.length];
+  }
+
+  // Give this phone a seat and its starting money.
+  function openWallet(s, id, amount) {
+    s.me = id;
+    s.balance = amount;
+    s.history = [{ id: 'join', type: 'join', amount: amount, ts: Date.now() }];
+  }
+
+  // ---------- helpers ----------
+
+  function money(n) { return 'M' + n.toLocaleString('en-US'); }
+
+  // Same amount, drawn with the struck-through M.
+  function setMoney(node, n, prefix) {
+    node.textContent = prefix || '';
+    node.appendChild(el('span', 'm', 'M'));
+    node.appendChild(document.createTextNode(n.toLocaleString('en-US')));
+  }
+
+  function newId() {
+    var a = new Uint8Array(8);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  function encode(c) {
+    return JSON.stringify({ m: MARK, g: c.gameId, i: c.id, t: c.type, a: c.amount, s: c.sender,
+      to: c.to, n: c.toName, p: c.players, b: c.banker });
+  }
+
+  function decode(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { return null; }
+    if (!d || d.m !== MARK || typeof d.g !== 'string' || typeof d.i !== 'string') return null;
+    if (TYPES.indexOf(d.t) < 0 || typeof d.s !== 'string') return null;
+    if (!Number.isInteger(d.a) || d.a < 0 || d.a > MAX_AMOUNT) return null;
+    if (d.a === 0 && d.t !== 'set') return null;
+    var code = { gameId: d.g, id: d.i, type: d.t, amount: d.a, sender: d.s.slice(0, 16) };
+    if (d.t === 'join') {
+      if (!Array.isArray(d.p) || !d.p.length || d.p.length > MAX_PLAYERS) return null;
+      var ok = d.p.every(function (p) { return Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string' && p[1]; });
+      if (!ok) return null;
+      code.players = d.p.map(function (p) { return { id: p[0], name: p[1].slice(0, 16) }; });
+      code.banker = typeof d.b === 'string' ? d.b : null;
+    } else {
+      if (typeof d.to !== 'string' || typeof d.n !== 'string') return null;
+      code.to = d.to;
+      code.toName = d.n.slice(0, 16);
+    }
+    return code;
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function dot(s, id) {
+    var d = el('span', 'dot', Array.from(nameOf(s, id) || '?')[0].toUpperCase());
+    d.style.background = colorOf(s, id);
+    d.setAttribute('aria-hidden', 'true');
+    return d;
+  }
+
+  function nameButtons(box, s, players, onPick) {
+    box.textContent = '';
+    players.forEach(function (p) {
+      var b = el('button');
+      b.type = 'button';
+      b.appendChild(dot(s, p.id));
+      b.appendChild(el('span', '', p.name + (p.id === s.me ? ' (me)' : '')));
+      b.onclick = function () { onPick(p.id); };
+      box.appendChild(b);
+    });
+  }
+
+  // ---------- screens ----------
+
+  function show(name) {
+    if (view === 'scan' && name !== 'scan') stopScanner();
+    view = name;
+    document.querySelectorAll('[data-view]').forEach(function (s) {
+      s.hidden = s.getAttribute('data-view') !== name;
+    });
+    var main = name === 'player' || name === 'bank' || name === 'ledger';
+    $('nav').hidden = !main;
+    if (!main) $('toast').classList.remove('on');
+    document.querySelector('main').scrollTop = 0;
+  }
+
+  function closeOverlays() {
+    $('sheet').hidden = true;
+    $('picker').hidden = true;
+    $('dialog').hidden = true;
+  }
+
+  function home() {
+    var s = load();
+    joining = null;
+    shownCodeId = null;
+    closeOverlays();
+    $('leaveButton').hidden = !s.role;
+    $('leaveButton').setAttribute('aria-label', s.role === 'bank' ? 'End game' : 'Leave game');
+    $('rolePill').textContent = s.role === 'bank' ? (s.me ? 'Bank + Player' : 'Bank')
+      : s.role === 'player' ? 'Player' : 'Electronic banking';
+    if (!s.role) { tab = 'home'; return show('start'); }
+    if (s.role === 'bank' && !s.started) return showRoster();
+    if (tab === 'wallet' && !(s.role === 'bank' && s.me)) tab = 'home';
+    render(s);
+    show(tab === 'ledger' ? 'ledger' : tab === 'wallet' ? 'player' : s.role);
+  }
+
+  function render(s) {
+    document.querySelectorAll('nav [data-tab]').forEach(function (b) {
+      if (b.getAttribute('data-tab') === tab) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    var bank = s.role === 'bank';
+    var both = bank && !!s.me;
+    $('walletTab').hidden = !both;
+    $('homeLabel').textContent = both ? 'Bank' : 'Home';
+    $('homeIcon').setAttribute('href', both ? '#i-building-columns' : '#i-house');
+    if (bank) {
+      $('playToo').hidden = both;
+      fill($('bankRecent'), s.issued, true, 3);
+    }
+    if (s.me) {
+      renderPlayer(s);
+      fill($('playerRecent'), s.history, false, 3);
+    }
+    $('walletBook').hidden = !s.me;
+    $('bankBook').hidden = !bank;
+    $('walletTitle').textContent = bank ? 'My transactions' : 'Official transaction log';
+    var count = s.history.length + s.issued.length;
+    $('ledgerCount').textContent = count + (count === 1 ? ' entry' : ' entries');
+    fill($('ledgerList'), s.history, false, Infinity);
+    fill($('issuedList'), s.issued, true, Infinity);
+  }
+
+  function switchTab(name) {
+    tab = name;
+    home();
+  }
+
+  function dialog(opts) {
+    $('dialogTitle').textContent = opts.title;
+    $('dialogText').textContent = opts.text;
+    $('dialogBalance').hidden = opts.balance === undefined;
+    if (opts.balance !== undefined) setMoney($('dialogBalance'), opts.balance);
+    $('dialogCancel').hidden = !opts.onOk;
+    $('dialogButtons').className = opts.onOk ? 'row' : '';
+    $('dialogOk').textContent = opts.ok || 'OK';
+    dialogAction = opts.onOk || null;
+    $('dialog').hidden = false;
+    (opts.onOk ? $('dialogCancel') : $('dialogOk')).focus();
+  }
+
+  // Something needs reading: stays up until dismissed.
+  function message(title, text, balance) {
+    home();
+    dialog({ title: title, text: text, balance: balance });
+  }
+
+  function toast(title, text) {
+    $('toastTitle').textContent = title;
+    $('toastText').textContent = text;
+    $('toast').classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $('toast').classList.remove('on'); }, 3500);
+  }
+
+  var LABELS = {
+    join: function () { return 'Joined the game'; },
+    pay: function () { return 'From the bank'; },
+    charge: function () { return 'Paid the bank'; },
+    set: function () { return 'Balance set by bank'; },
+    received: function (e) { return 'From ' + e.who; },
+    sent: function (e) { return 'Paid ' + e.who; }
+  };
+  var BANK_LABELS = { pay: 'Pay', charge: 'Charge', set: 'Set balance', go: 'Pass GO' };
+
+  function entryRow(e, bank) {
+    var li = el('li');
+    var what = el('span', 'what', bank ? BANK_LABELS[e.type] + ' · ' + (e.toMe ? 'me' : e.who) : LABELS[e.type](e));
+    what.appendChild(el('span', 'when', new Date(e.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+    li.appendChild(what);
+
+    var prefix = '', cls = 'sum';
+    if (!bank) {
+      if (e.type === 'set' || e.type === 'join') prefix = '= ';
+      else if (e.type === 'pay' || e.type === 'received') { prefix = '+'; cls += ' plus'; }
+      else prefix = '−';
+    }
+    var sum = el('span', cls);
+    setMoney(sum, e.amount, prefix);
+    li.appendChild(sum);
+
+    if (e.code) {
+      var b = el('button', 'mini', 'Code');
+      b.setAttribute('aria-label', 'Show code for ' + e.who + ', ' + money(e.amount));
+      b.onclick = function () { showCode(e.id); };
+      li.appendChild(b);
+    }
+    return li;
+  }
+
+  function fill(list, entries, bank, limit) {
+    list.textContent = '';
+    if (!entries.length) list.appendChild(el('li', 'muted', 'Nothing yet.'));
+    entries.slice().reverse().slice(0, limit).forEach(function (e) {
+      list.appendChild(entryRow(e, bank));
+    });
+  }
+
+  function renderPlayer(s) {
+    var name = nameOf(s, s.me);
+    $('playerKicker').textContent = s.role === 'bank' ? 'Player · also the bank' : 'Player';
+    $('playerName').textContent = name;
+    $('playerToken').textContent = Array.from(name)[0].toUpperCase();
+    $('playerToken').style.background = $('playerStripe').style.background = colorOf(s, s.me);
+    setMoney($('balance'), s.balance);
+
+    var pending = $('pending');
+    pending.textContent = '';
+    var waiting = s.history.filter(function (e) { return e.pending; });
+    pending.hidden = !waiting.length;
+    waiting.forEach(function (e) {
+      var box = el('div', 'notice', 'Has ' + e.who + ' scanned your ' + money(e.amount) + ' payment?');
+      var row = el('div', 'row');
+      var again = el('button', '', 'Show code');
+      again.onclick = function () { showCode(e.id); };
+      var done = el('button', 'green', 'Yes, scanned');
+      done.onclick = function () { markScanned(e.id); };
+      row.appendChild(again);
+      row.appendChild(done);
+      box.appendChild(row);
+      pending.appendChild(box);
+    });
+  }
+
+  // ---------- list of players (bank) ----------
+
+  function showRoster() {
+    var s = load();
+    closeOverlays();
+    var list = $('rosterList');
+    list.textContent = '';
+    s.players.forEach(function (p) {
+      var li = el('li');
+      li.appendChild(dot(s, p.id));
+      li.appendChild(el('span', 'who-name', p.name));
+      if (!s.started) {
+        var mine = el('button', 'mini' + (s.me === p.id ? ' gold' : ''), s.me === p.id ? 'Me ✓' : "That's me");
+        mine.setAttribute('aria-pressed', String(s.me === p.id));
+        mine.onclick = function () { toggleMe(p.id); };
+        var remove = el('button', 'mini', '✕');
+        remove.setAttribute('aria-label', 'Remove ' + p.name);
+        remove.onclick = function () { removePlayer(p.id); };
+        li.appendChild(mine);
+        li.appendChild(remove);
+      } else if (s.me === p.id) {
+        li.appendChild(el('span', 'count', 'Me'));
+      }
+      list.appendChild(li);
+    });
+    $('rosterHint').textContent = s.started
+      ? 'After adding someone, everyone scans the join code again to see them.'
+      : 'Add 2 to ' + MAX_PLAYERS + " players. If you're playing too, tap “That's me”.";
+    $('addForm').hidden = s.players.length >= MAX_PLAYERS;
+    $('rosterJoin').disabled = s.players.length < 2;
+    $('rosterBack').hidden = !s.started;
+    if (view !== 'roster') {
+      $('nameInput').value = '';
+      $('nameError').textContent = '';
+      show('roster');
+    }
+  }
+
+  function addPlayer(ev) {
+    ev.preventDefault();
+    var name = $('nameInput').value.trim().slice(0, 16);
+    var s = load();
+    if (s.role !== 'bank') return home();
+    var taken = s.players.some(function (p) { return p.name.toLowerCase() === name.toLowerCase(); });
+    if (!name || taken || s.players.length >= MAX_PLAYERS) {
+      $('nameError').textContent = taken ? name + ' is already on the list.' : name ? 'The game is full.' : 'Enter a name.';
+      return;
+    }
+    s.players.push({ id: 'p' + s.nextId++, name: name });
+    if (!save(s)) return;
+    $('nameInput').value = '';
+    $('nameError').textContent = '';
+    showRoster();
+    $('nameInput').focus();
+  }
+
+  function toggleMe(id) {
+    var s = load();
+    if (s.started) return;
+    s.me = s.me === id ? null : id;
+    if (save(s)) showRoster();
+  }
+
+  function removePlayer(id) {
+    var s = load();
+    if (s.started) return;
+    s.players = s.players.filter(function (p) { return p.id !== id; });
+    if (s.me === id) s.me = null;
+    if (save(s)) showRoster();
+  }
+
+  function startGame() {
+    var s = load();
+    var fresh = blank();
+    fresh.used = s.used;
+    fresh.role = 'bank';
+    fresh.gameId = newId();
+    if (save(fresh)) {
+      tab = 'home';
+      home();
+    }
+  }
+
+  // ---------- showing codes ----------
+
+  function drawQr(text) {
+    var qr = qrcode(0, 'M');
+    qr.addData(text, 'Byte');
+    qr.make();
+    var count = qr.getModuleCount(), cell = 8, quiet = 4;
+    var canvas = el('canvas');
+    canvas.width = canvas.height = (count + quiet * 2) * cell;
+    var g = canvas.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#000';
+    for (var r = 0; r < count; r++) {
+      for (var c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) g.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+      }
+    }
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'QR code');
+    canvas.dataset.code = text;
+    $('qr').textContent = '';
+    $('qr').appendChild(canvas);
+  }
+
+  function presentCode(opts) {
+    $('codeTitle').textContent = opts.title;
+    $('codeHint').textContent = opts.hint;
+    drawQr(opts.code);
+    $('codeDone').textContent = opts.doneText || 'Done';
+    $('codeStripe').style.background = opts.color || 'var(--red)';
+    closeOverlays();
+    $('codeLater').hidden = !opts.transfer;
+    shownCodeId = opts.transfer ? opts.id : null;
+    show('code');
+  }
+
+  function showCode(id) {
+    var s = load();
+    function find(entries) { return entries.filter(function (x) { return x.id === id && x.code; })[0]; }
+    var e = find(s.history); // only payments to a player keep a code here
+    var transfer = !!e;
+    e = e || find(s.issued);
+    if (!e) return home();
+    var amount = money(e.amount);
+    var title = e.type === 'set' ? 'Set ' + e.who + ' to ' + amount
+      : e.type === 'charge' ? 'Charge ' + e.who + ' ' + amount
+      : e.type === 'go' ? 'Pass GO: ' + e.who + ' ' + amount
+      : 'Pay ' + e.who + ' ' + amount;
+    presentCode({
+      id: e.id, transfer: transfer, code: e.code, title: title,
+      doneText: transfer ? 'They scanned it' : 'Done',
+      color: { charge: 'var(--gold)', set: 'var(--blue)', go: 'var(--green)' }[e.type],
+      hint: 'Only ' + e.who + "'s phone will accept this code."
+    });
+  }
+
+  function markScanned(id) {
+    var s = load();
+    s.history.forEach(function (e) { if (e.id === id) e.pending = false; });
+    if (save(s)) home();
+  }
+
+  function showJoinCode() {
+    var s = load();
+    if (s.role !== 'bank') return home();
+    if (!s.started) {
+      if (s.players.length < 2) return showRoster();
+      s.started = true;
+      if (s.me) openWallet(s, s.me, START_BALANCE);
+      if (!save(s)) return;
+    }
+    tab = 'home';
+    home(); // updates the banner before the code covers the screen
+    presentCode({
+      color: 'var(--green)',
+      title: 'Join code',
+      hint: 'Each player chooses Player, scans this and taps their name.',
+      code: encode({ gameId: s.gameId, id: 'join', type: 'join', amount: START_BALANCE, sender: 'Bank',
+        players: s.players.map(function (p) { return [p.id, p.name]; }), banker: s.me || undefined })
+    });
+  }
+
+  // ---------- bank actions ----------
+
+  // A code for another phone.
+  function issue(label, to, amount) {
+    var s = load();
+    if (s.role !== 'bank' || !player(s, to)) return home();
+    var id = newId();
+    var type = label === 'go' ? 'pay' : label;
+    s.issued.push({
+      id: id, type: label, amount: amount, ts: Date.now(), to: to, who: nameOf(s, to),
+      code: encode({ gameId: s.gameId, id: id, type: type, amount: amount, sender: 'Bank', to: to, toName: nameOf(s, to) })
+    });
+    if (save(s)) showCode(id);
+  }
+
+  // The banker's own seat: no code, applied straight away.
+  function applyToMe(label, amount) {
+    var s = load();
+    if (s.role !== 'bank' || !s.me) return home();
+    var type = label === 'go' ? 'pay' : label;
+    if (type === 'charge' && amount > s.balance) {
+      $('amountError').textContent = 'Not enough money. You have ' + money(s.balance) + '.';
+      return;
+    }
+    var id = newId();
+    var now = Date.now();
+    s.balance = type === 'set' ? amount : type === 'charge' ? s.balance - amount : s.balance + amount;
+    s.history.push({ id: id, type: type, amount: amount, ts: now });
+    s.issued.push({ id: id, type: label, amount: amount, ts: now, to: s.me, who: nameOf(s, s.me), toMe: true });
+    if (save(s)) {
+      home();
+      toast(type === 'set' ? 'Balance updated' : (type === 'charge' ? 'Paid ' : 'Received ') + money(amount),
+        'Your balance is ' + money(s.balance) + '.');
+    }
+  }
+
+  // ---------- who is it for ----------
+
+  var PICKERS = {
+    pay:      { title: 'Pay who?', head: '' },
+    go:       { title: 'Who passed GO?', head: '' },
+    charge:   { title: 'Charge who?', head: 'gold' },
+    set:      { title: "Whose balance?", head: 'blue' },
+    transfer: { title: 'Pay who?', head: '' }
+  };
+
+  function openPicker(title, head, players, hint, onPick) {
+    $('toast').classList.remove('on');
+    $('pickerTitle').textContent = title;
+    $('pickerHead').className = 'modal-head ' + head;
+    $('pickerHint').textContent = hint;
+    nameButtons($('pickerList'), load(), players, function (id) {
+      $('picker').hidden = true;
+      onPick(id);
+    });
+    $('picker').hidden = false;
+    $('pickerClose').focus();
+  }
+
+  function choosePlayer(action) {
+    var s = load();
+    var players = action === 'transfer' ? s.players.filter(function (p) { return p.id !== s.me; }) : s.players;
+    var hint = action === 'transfer' && s.role === 'player' ? 'Someone missing? Scan the join code again.' : '';
+    openPicker(PICKERS[action].title, PICKERS[action].head, players, hint, function (id) {
+      if (action !== 'go') return askAmount(action, id);
+      if (id === load().me) applyToMe('go', GO_AMOUNT);
+      else issue('go', id, GO_AMOUNT);
+    });
+  }
+
+  function playToo() {
+    var s = load();
+    openPicker('Which one are you?', 'blue', s.players, 'Not listed? Add your name under Players first.', function (id) {
+      var now = load();
+      if (now.role !== 'bank' || now.me) return home();
+      openWallet(now, id, START_BALANCE);
+      if (save(now)) {
+        tab = 'wallet';
+        home();
+        toast('Welcome, ' + nameOf(now, id), 'You start with ' + money(now.balance) + '.');
+      }
+    });
+  }
+
+  // ---------- amounts ----------
+
+  var SHEETS = {
+    pay:      { head: '', icon: 'paper-plane', button: 'green' },
+    charge:   { head: 'gold', icon: 'receipt', button: 'green' },
+    set:      { head: 'blue', icon: 'pen-to-square', button: 'green' },
+    transfer: { head: '', icon: 'paper-plane', button: 'red' }
+  };
+
+  function askAmount(action, target) {
+    var s = load();
+    amountAction = action;
+    amountTarget = target;
+    digits = '';
+    var sheet = SHEETS[action];
+    var who = target === s.me ? 'me' : nameOf(s, target);
+    $('amountTitle').textContent = action === 'charge' ? 'Charge ' + who
+      : action === 'set' ? 'Set balance: ' + who
+      : 'Pay ' + who;
+    $('sheetHead').className = 'modal-head ' + sheet.head;
+    $('amountIcon').setAttribute('href', '#i-' + sheet.icon);
+    $('amountSubmit').className = 'big ' + sheet.button;
+    $('amountHint').textContent =
+      action === 'transfer' ? 'You have ' + money(s.balance) + '. It leaves your balance when you pay.' :
+      action === 'set' ? 'The balance becomes this amount.' : '';
+    updateAmount();
+    $('sheet').hidden = false;
+    $('sheetClose').focus();
+  }
+
+  function updateAmount() {
+    var n = Number(digits || 0);
+    var s = load();
+    var mine = amountTarget === s.me;
+    setMoney($('amountDisplay'), n);
+    $('amountError').textContent = '';
+    $('amountSubmit').textContent =
+      amountAction === 'transfer' ? 'Pay ' + nameOf(s, amountTarget) + (n ? ' ' + money(n) : '')
+      : mine ? 'Update my balance'
+      : { pay: 'Make pay code', charge: 'Make charge code', set: 'Make balance code' }[amountAction];
+  }
+
+  function press(key) {
+    if (key === 'clear') digits = '';
+    else if (key === 'back') digits = digits.slice(0, -1);
+    else if (Number(digits + key) <= MAX_AMOUNT) digits = String(Number(digits + key));
+    updateAmount();
+  }
+
+  function submitAmount() {
+    if ($('sheet').hidden) return;
+    var n = Number(digits || 0);
+    if (!digits || (n === 0 && amountAction !== 'set')) {
+      $('amountError').textContent = 'Enter an amount greater than ' + money(0) + '.';
+      return;
+    }
+    if (amountAction === 'transfer') return confirmTransfer(amountTarget, n);
+    if (amountTarget === load().me) return applyToMe(amountAction, n);
+    issue(amountAction, amountTarget, n);
+  }
+
+  function confirmTransfer(to, amount) {
+    var s = load();
+    if (!s.me || to === s.me || !player(s, to)) return home();
+    if (amount > s.balance) {
+      $('amountError').textContent = 'Not enough money. You have ' + money(s.balance) + '.';
+      return;
+    }
+    var id = newId();
+    s.balance -= amount;
+    s.history.push({
+      id: id, type: 'sent', amount: amount, ts: Date.now(), pending: true, to: to, who: nameOf(s, to),
+      code: encode({ gameId: s.gameId, id: id, type: 'transfer', amount: amount, sender: nameOf(s, s.me), to: to, toName: nameOf(s, to) })
+    });
+    if (save(s)) showCode(id);
+  }
+
+  // ---------- joining ----------
+
+  function receiveJoin(s, code) {
+    if (s.role === 'bank') return message('This phone is the bank', 'Players scan the join code on their own phones.');
+    if (s.role === 'player') {
+      if (s.gameId !== code.gameId) return message('Different game', 'Leave your current game before joining a new one.');
+      var changed = JSON.stringify(s.players) !== JSON.stringify(code.players);
+      if (!changed) return message("You're already in", 'Your balance has not changed.', s.balance);
+      s.players = code.players;
+      if (save(s)) {
+        tab = 'home';
+        home();
+        toast('Player list updated', 'Your balance has not changed.');
+      }
+      return;
+    }
+    joining = code;
+    closeOverlays();
+    var open = code.players.filter(function (p) { return p.id !== code.banker; });
+    nameButtons($('pickList'), { players: code.players, me: null }, open, confirmName);
+    show('pick');
+  }
+
+  function confirmName(id) {
+    var code = joining;
+    if (!code) return home();
+    var name = nameOf(code, id);
+    dialog({
+      title: "You're " + name + '?', text: 'This phone will only accept payments for ' + name + '.', ok: "That's me",
+      onOk: function () {
+        var s = load();
+        if (s.role) return home();
+        s.role = 'player';
+        s.gameId = code.gameId;
+        s.started = true;
+        s.players = code.players;
+        openWallet(s, id, code.amount);
+        if (save(s)) {
+          tab = 'home';
+          home();
+          toast('Welcome, ' + name, 'You start with ' + money(s.balance) + '.');
+        }
+      }
+    });
+  }
+
+  // ---------- receiving a code ----------
+
+  function receive(code) {
+    var s = load();
+    if (code.type === 'join') return receiveJoin(s, code);
+    if (!s.me) return message('Join first', 'Join the game before scanning other codes.');
+    if (code.gameId !== s.gameId) return message('Wrong game', 'This code is from another game.');
+
+    if (code.to !== s.me) {
+      var mine = s.history.some(function (e) { return e.id === code.id && e.type === 'sent'; });
+      if (mine) return message('Your own code', 'Show it to ' + code.toName + '.', s.balance);
+      return message("Don't be a cheater!",
+        (code.type === 'set' ? 'This balance change is for ' : 'This payment is for ') + code.toName + '.');
+    }
+    if (s.used.indexOf(code.id) >= 0) {
+      return message('Already scanned', 'This code has been used on this phone. Your balance has not changed.', s.balance);
+    }
+
+    var entry = { id: code.id, type: code.type, amount: code.amount, ts: Date.now() };
+    var title, text;
+    if (code.type === 'charge') {
+      if (code.amount > s.balance) {
+        // Not marked as used: the same code works once the player has the money.
+        return message('Not enough money',
+          'This charge is ' + money(code.amount) + '. Raise the money, then scan the code again.', s.balance);
+      }
+      s.balance -= code.amount;
+      title = 'Paid ' + money(code.amount);
+      text = 'Charged by the bank.';
+    } else if (code.type === 'set') {
+      s.balance = code.amount;
+      title = 'Balance updated';
+      text = 'The bank set your balance to ' + money(code.amount) + '.';
+    } else {
+      s.balance += code.amount;
+      title = 'Received ' + money(code.amount);
+      if (code.type === 'transfer') {
+        entry.type = 'received';
+        entry.who = code.sender;
+        text = 'From ' + code.sender + '.';
+      } else {
+        text = 'From the bank.';
+      }
+    }
+    s.used.push(code.id);
+    s.history.push(entry);
+    if (save(s)) {
+      if (navigator.vibrate) navigator.vibrate(80);
+      tab = s.role === 'bank' ? 'wallet' : 'home';
+      home();
+      toast(title, text);
+    }
+  }
+
+  function leave() {
+    var s = load();
+    var bank = s.role === 'bank';
+    var setup = bank && !s.started;
+    var text = setup ? 'The list of names will be deleted.'
+      : bank ? 'Its codes stop working for a new game, and every player will have to leave and join again.' +
+        (s.me ? ' Your own balance and history will be deleted.' : '')
+      : 'Your balance and history will be deleted.';
+    if (s.history.some(function (e) { return e.pending; })) {
+      text = 'A payment may not have been scanned yet, and its code will be lost. ' + text;
+    }
+    dialog({
+      title: setup ? 'Cancel setup?' : bank ? 'End game?' : 'Leave game?',
+      text: text, ok: setup ? 'Delete' : bank ? 'End game' : 'Leave',
+      onOk: function () {
+        var now = load();
+        var fresh = blank();
+        fresh.used = now.used; // used codes stay rejected after leaving
+        tab = 'home';
+        if (save(fresh)) home();
+      }
+    });
+  }
+
+  // ---------- scanner ----------
+
+  var stream = null;
+  var scanRun = 0;   // bumps on every start/stop, so late camera results are ignored
+  var timer = null;
+  var work = document.createElement('canvas');
+
+  function readImage(source, width, height, maxSide, inversion) {
+    var scale = Math.min(1, maxSide / Math.max(width, height));
+    work.width = Math.max(1, Math.round(width * scale));
+    work.height = Math.max(1, Math.round(height * scale));
+    var g = work.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, work.width, work.height);
+    g.drawImage(source, 0, 0, work.width, work.height);
+    var data = g.getImageData(0, 0, work.width, work.height);
+    var hit = jsQR(data.data, data.width, data.height, { inversionAttempts: inversion });
+    return hit && hit.data ? hit.data : null;
+  }
+
+  function stopScanner() {
+    scanRun++;
+    clearTimeout(timer);
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null;
+    $('video').srcObject = null;
+  }
+
+  function startScanner() {
+    stopScanner();
+    show('scan');
+    var run = scanRun;
+    var video = $('video');
+    var status = $('scanStatus');
+    var fallback = "Can't use the camera. Allow camera access, or use a photo of the code.";
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      status.textContent = fallback;
+      return;
+    }
+    status.textContent = 'Starting camera…';
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      .then(function (media) {
+        if (run !== scanRun) { media.getTracks().forEach(function (t) { t.stop(); }); return; }
+        stream = media;
+        video.srcObject = media;
+        var playing = video.play();
+        if (playing) playing.catch(function () {});
+        status.textContent = 'Point the camera at the code.';
+        (function tick() {
+          if (run !== scanRun) return;
+          if (video.readyState >= 2 && video.videoWidth) {
+            var text = readImage(video, video.videoWidth, video.videoHeight, 800, 'dontInvert');
+            if (text) {
+              var code = decode(text);
+              if (code) { stopScanner(); receive(code); return; }
+              status.textContent = "That isn't a Monopoly Bank code.";
+            }
+          }
+          timer = setTimeout(tick, 120);
+        })();
+      })
+      .catch(function () {
+        if (run === scanRun) status.textContent = fallback;
+      });
+  }
+
+  function readPhoto(ev) {
+    var file = ev.target.files && ev.target.files[0];
+    ev.target.value = ''; // so the same photo can be picked again
+    if (!file) return;
+    stopScanner();
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    var fail = function (text) {
+      message("Couldn't read that", text);
+    };
+    img.onload = function () {
+      var text = null;
+      [1000, 1600, 600].some(function (side) {
+        text = readImage(img, img.naturalWidth, img.naturalHeight, side, 'attemptBoth');
+        return text;
+      });
+      URL.revokeObjectURL(url);
+      if (!text) return fail('No code found in the photo. Try again with the whole code in view.');
+      var code = decode(text);
+      if (!code) return fail("That isn't a Monopoly Bank code.");
+      receive(code);
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      fail("That file isn't a photo this browser can open.");
+    };
+    img.src = url;
+  }
+
+  // ---------- wiring ----------
+
+  $('chooseBank').onclick = function () { show('newBank'); };
+  $('choosePlayer').onclick = function () { show('joinIntro'); };
+  $('startGame').onclick = startGame;
+  $('addForm').onsubmit = addPlayer;
+  $('rosterJoin').onclick = showJoinCode;
+  $('editPlayers').onclick = showRoster;
+  $('showJoin').onclick = showJoinCode;
+  $('playToo').onclick = playToo;
+  $('scanJoin').onclick = startScanner;
+  $('scanCode').onclick = startScanner;
+  $('payPlayer').onclick = function () { choosePlayer('transfer'); };
+  $('bankPay').onclick = function () { choosePlayer('pay'); };
+  $('bankCharge').onclick = function () { choosePlayer('charge'); };
+  $('bankSet').onclick = function () { choosePlayer('set'); };
+  $('passGo').onclick = function () { choosePlayer('go'); };
+  $('codeDone').onclick = function () { if (shownCodeId) markScanned(shownCodeId); else home(); };
+  $('photoInput').onchange = readPhoto;
+  $('leaveButton').onclick = leave;
+  $('amountSubmit').onclick = submitAmount;
+  $('sheetClose').onclick = closeOverlays;
+  $('pickerClose').onclick = closeOverlays;
+  $('dialogCancel').onclick = function () { $('dialog').hidden = true; };
+  $('dialogOk').onclick = function () {
+    var action = dialogAction;
+    $('dialog').hidden = true;
+    if (action) action();
+  };
+  document.querySelectorAll('[data-chip]').forEach(function (b) {
+    var n = Number(b.getAttribute('data-chip'));
+    setMoney(b, n);
+    b.onclick = function () { digits = String(n); updateAmount(); };
+  });
+  document.querySelectorAll('[data-key]').forEach(function (b) {
+    b.onclick = function () { press(b.getAttribute('data-key')); };
+  });
+  document.querySelectorAll('[data-tab]').forEach(function (b) {
+    b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
+  });
+  document.querySelectorAll('[data-home]').forEach(function (b) { b.addEventListener('click', home); });
+
+  // A real keyboard works on the keypad too.
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') return closeOverlays();
+    if ($('sheet').hidden || !$('dialog').hidden) return;
+    if (/^\d$/.test(e.key)) press(e.key);
+    else if (e.key === 'Backspace') press('back');
+    else if (e.key === 'Enter' && !(e.target.closest && e.target.closest('button'))) submitAmount();
+    else return;
+    e.preventDefault();
+  });
+
+  // Release the camera in the background and restart it on return.
+  document.addEventListener('visibilitychange', function () {
+    if (view !== 'scan') return;
+    if (document.hidden) stopScanner(); else startScanner();
+  });
+  window.addEventListener('storage', function () {
+    var s = load();
+    if (s.role && (view === 'player' || view === 'bank' || view === 'ledger')) render(s);
+  });
+
+  try {
+    localStorage.setItem(KEY + '.test', '1');
+    localStorage.removeItem(KEY + '.test');
+  } catch (e) {
+    $('storageWarning').hidden = false;
+  }
+  // Ask the browser not to clear the saved balance when space runs low.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+
+  home();
+})();
+</script>
+</body>
+</html>
