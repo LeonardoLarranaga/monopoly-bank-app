@@ -752,44 +752,65 @@ button.link { background: none; border: 0; box-shadow: none; color: var(--error)
 
   var SOUND = '@@SOUND@@'; // sounds/received.mp3, put here by build.js
 
-  // A normal audio player, which phones interrupt less than Web Audio around camera use.
-  var chime = new Audio(URL.createObjectURL(new Blob(
-    [Uint8Array.from(atob(SOUND), function (c) { return c.charCodeAt(0); })], { type: 'audio/mpeg' })));
-  chime.preload = 'auto';
-  var primed = false;      // a tap has allowed this player to make sound
-  var received = 0;        // how many times money has arrived
+  // Web Audio, marked "ambient": it mixes with music from other apps. An <audio> element would stop
+  // the music and take its place in the phone's playback controls, so don't use one here.
+  if (navigator.audioSession) navigator.audioSession.type = 'ambient';
 
-  // Phones only play sound that a tap has allowed, and a camera scan isn't a tap.
-  // So the first tap plays the clip muted, which allows it from then on.
-  function primeSound() {
-    if (primed) return;
-    var before = received;
-    chime.muted = true;
-    chime.play().then(function () {
-      primed = true;
-      if (received !== before) return; // the real sound has taken over
-      chime.pause();
-      chime.currentTime = 0;
-      chime.muted = false;
+  var audio = null;
+  var clip = null;         // resolves to the decoded sound
+  var stale = false;       // the app has been in the background since the player was made
+  var waitingUntil = 0;    // money arrived but the sound couldn't start yet; give up after this
+
+  function makePlayer() {
+    var Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    audio = new Context();
+    stale = false;
+    var bytes = Uint8Array.from(atob(SOUND), function (c) { return c.charCodeAt(0); });
+    var context = audio;
+    clip = new Promise(function (done, fail) { context.decodeAudioData(bytes.buffer, done, fail); });
+    clip.catch(function () {});
+    audio.onstatechange = startWaiting;
+  }
+
+  function wake() {
+    if (audio.state !== 'running') audio.resume().then(startWaiting).catch(function () {});
+  }
+
+  function startWaiting() {
+    if (!audio || audio.state !== 'running' || Date.now() > waitingUntil) return;
+    waitingUntil = 0;
+    var context = audio;
+    clip.then(function (sound) {
+      var source = context.createBufferSource();
+      source.buffer = sound;
+      source.connect(context.destination);
+      source.start(0);
     }).catch(function () {});
   }
 
-  function startChime() {
-    chime.muted = false;
-    chime.currentTime = 0;
-    chime.play().catch(function (e) {
-      if (e.name === 'NotAllowedError') primed = false; // the next tap allows it again
-    });
+  // Phones only play sound that a tap has unlocked, and a camera scan isn't a tap. So every tap
+  // unlocks it. A player left over from before the app was in the background can be silently
+  // broken, so the first tap afterwards makes a new one.
+  function unlockSound() {
+    if (audio && stale) {
+      audio.close().catch(function () {});
+      audio = null;
+    }
+    if (!audio) makePlayer();
+    if (!audio) return;
+    wake();
+    startWaiting();
   }
 
-  // For money arriving on this phone. Called as soon as the camera is off.
+  // For money arriving on this phone. Called as soon as the camera is off. If the phone has paused
+  // sound and won't resume it by itself, it plays on the next tap instead.
   function playReceived() {
-    var mine = ++received;
-    startChime();
-    // Shutting the camera down can cut a sound off as it starts, so check and start it again.
-    setTimeout(function () {
-      if (mine === received && chime.paused && !chime.ended) startChime();
-    }, 300);
+    if (!audio) makePlayer();
+    if (!audio) return;
+    waitingUntil = Date.now() + 10000;
+    wake();
+    startWaiting();
   }
 
   // ---------- storage ----------
@@ -1794,7 +1815,8 @@ button.link { background: none; border: 0; box-shadow: none; color: var(--error)
 
   // ---------- wiring ----------
 
-  ['click', 'keydown'].forEach(function (type) { document.addEventListener(type, primeSound, true); });
+  ['touchend', 'click', 'keydown'].forEach(function (type) { document.addEventListener(type, unlockSound, true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stale = true; });
   document.querySelectorAll('[data-lang]').forEach(function (b) {
     b.onclick = function () { setLanguage(b.getAttribute('data-lang')); };
   });

@@ -16,18 +16,24 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   async function phone(label, locale = 'en-US', colorScheme = 'light') {
     const ctx = await browser.newContext({ locale, colorScheme, viewport:{width:390,height:844}, deviceScaleFactor:2, permissions:['camera'] });
     const p = await ctx.newPage();
-    // note every audible sound the app starts, and whether the camera was off by then
+    // note every sound the app starts, whether the camera was off by then, and what else could disturb music
     await p.addInitScript(() => {
+      Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } }); // as on an iPhone
+      const Context = window.AudioContext;
+      window.contexts = [];
+      window.AudioContext = class extends Context { constructor() { super(); window.contexts.push(this); } };
+      window.mediaSounds = 0;
       const play = HTMLMediaElement.prototype.play;
-      window.plays = [];
       HTMLMediaElement.prototype.play = function () {
-        const done = play.apply(this, arguments);
-        if (this.tagName !== 'VIDEO' && !this.muted) {
-          const video = document.querySelector('#video');
-          window.plays.push({ player: this, cameraOff: !video || !video.srcObject });
-          window.cutOff && (window.cutOff = false, this.pause()); // pretend the phone interrupted it
-        }
-        return done;
+        if (this.tagName !== 'VIDEO' || !this.muted) window.mediaSounds++;
+        return play.apply(this, arguments);
+      };
+      const start = AudioBufferSourceNode.prototype.start;
+      window.plays = [];
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        const video = document.querySelector('#video');
+        window.plays.push({ seconds: this.buffer.duration, state: this.context.state, cameraOff: !video || !video.srcObject });
+        return start.apply(this, args);
       };
     });
     p.on('pageerror', e => errors.push(label+': '+e.message));
@@ -472,7 +478,7 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   // ---- the sound for money arriving
   {
     const bk = soundBank = await phone('snd-bank'), pat = await phone('pat'), quin = await phone('quin');
-    const heard = p => p.evaluate(() => { const a = window.plays.at(-1).player; return { at: a.currentTime, paused: a.paused, muted: a.muted, ended: a.ended, length: a.duration, cameraOff: window.plays.at(-1).cameraOff }; });
+    const heard = p => p.evaluate(() => window.plays.at(-1));
     const count = async p => (await p.waitForTimeout(450), p.evaluate(() => window.plays.length));
     await click(bk,'#chooseBank'); await click(bk,'#startGame');
     await add(bk,'Pat'); await add(bk,'Quin'); await add(bk,'Rae');
@@ -487,7 +493,8 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     await photo(pat, pay);
     check('receiving from the bank plays it', await count(pat)===1);
     const h = await heard(pat);
-    check('it is audible and running', !h.muted && !h.paused && h.at>0.2 && h.length>1.3 && h.length<1.6, JSON.stringify(h));
+    check('the whole clip, on an unlocked player', h.state==='running' && h.seconds>1.3 && h.seconds<1.6, JSON.stringify(h));
+    check('set to mix with other apps\' music', await pat.evaluate(() => navigator.audioSession.type)==='ambient');
     await photo(pat, pay); await ok(pat);
     check('no sound for a repeat scan', await count(pat)===1);
     check('no sound on the paying bank', await count(bk)===0);
@@ -510,20 +517,25 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     fs.writeFileSync(y4m, Buffer.concat([Buffer.from('YUV4MPEG2 W640 H640 F10:1 Ip A1:1 C420jpeg\nFRAME\n'), Buffer.from(y2), Buffer.alloc(640*640/2,128)]));
     await click(quin,'#scanCode'); await quin.waitForFunction(() => window.plays.length === 2, null, { timeout: 15000 });
     blankCam();
-    await quin.waitForTimeout(500);
     const live = await heard(quin);
-    check('live camera scan plays it, with no tap at that moment', !live.paused && !live.muted && live.at>0.2, JSON.stringify(live));
+    check('live camera scan plays it, with no tap at that moment', live.state==='running', JSON.stringify(live));
     check('it starts once the camera is off', live.cameraOff);
-    await quin.waitForTimeout(1500);
-    check('it plays to the end', (await heard(quin)).ended && await count(quin)===2);
 
-    // the phone cuts the sound off as it starts
+    // the phone has paused sound by the time the money arrives
     await click(bk,'#codeDone'); const pay3 = await code2('#bankPay','Quin',5);
-    await quin.evaluate(() => { window.cutOff = true; });
+    await quin.evaluate(() => window.contexts.at(-1).suspend());
     await photo(quin, pay3);
-    await quin.waitForTimeout(700);
-    const again = await heard(quin);
-    check('an interrupted sound is started again', await count(quin)===4 && !again.paused && again.at>0.2, JSON.stringify(again));
+    check('paused sound is resumed and played', await count(quin)===3 && (await heard(quin)).state==='running');
+    await ok(quin);
+
+    // after a visit to another app, the next tap makes a fresh player
+    const players = await quin.evaluate(() => window.contexts.length);
+    await quin.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await click(bk,'#codeDone'); const pay4 = await code2('#bankPay','Quin',5);
+    await click(quin,'nav [data-tab=home]');
+    await photo(quin, pay4); await ok(quin);
+    check('a new player after being in the background', await quin.evaluate(() => window.contexts.length)===players+1 && await count(quin)===4 && (await heard(quin)).state==='running');
+    check('no audio element is ever used, so music keeps its controls', await quin.evaluate(() => window.mediaSounds)===0 && await bk.evaluate(() => window.mediaSounds)===0);
 
     await click(bk,'#codeDone'); await click(bk,'#passGo'); await pick(bk,'Rae (me)');
     check("banker's own GO plays it", await count(bk)===1);

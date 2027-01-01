@@ -22,7 +22,8 @@ Either host works. The camera needs the `https://` address.
 3. A code is for the player it names, and other phones refuse it. The bank's Pay and a player's
    Pay a player also offer Everyone: one code that each of the others scans once.
 4. Pass GO pays M200 unless the banker changes it, at setup or later under Players & settings.
-5. A phone plays a sound when money arrives. Turn the media volume up.
+5. A phone plays a sound when money arrives, on top of any music playing. An iPhone set to
+   silent stays silent.
 6. Made a code for the wrong person? "Cancel this code" takes it back, as long as it hasn't been scanned.
 
 The EN / ES switch in the banner sets each phone's language. Phones set to Spanish start in Spanish.
