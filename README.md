@@ -20,8 +20,11 @@ Either host works. The camera needs the `https://` address.
 2. Each player chooses Player, scans it and taps their name.
 3. Every code is for one player. Other phones refuse it.
 
+The EN / ES switch in the banner sets each phone's language. Phones set to Spanish start in Spanish.
+
 ## Change it
 Edit `src/app.html`, then run `node build.js` to rebuild `index.html`.
+Text is in the `TEXT` table there, as English and Spanish pairs.
 The build inlines what is in `vendor/`: qrcode-generator (MIT), jsQR (Apache-2.0), the Oswald and
 Inter fonts (SIL OFL) and Font Awesome icons (CC BY 4.0).
 

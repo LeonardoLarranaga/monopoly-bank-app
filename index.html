@@ -51,9 +51,25 @@ header {
 .tile { background: var(--cream); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px; box-shadow: var(--hard-sm); display: flex; align-items: center; justify-content: center; flex: none; }
 .brand .tile { width: 36px; height: 36px; }
 .brand h1 { font-size: 21px; line-height: 1; text-shadow: 1px 1px 0 var(--ink); }
-.brand small { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 10px; font-weight: 600; }
+.brand small { display: flex; flex-wrap: wrap; gap: 6px; height: 17px; overflow: hidden; margin-top: 4px; font-size: 10px; font-weight: 600; }
+.brand small > span { white-space: nowrap; }
 .pill { background: var(--gold); color: var(--ink); border: 1px solid var(--ink); border-radius: 4px; padding: 0 6px; font-weight: 800; text-transform: uppercase; }
 #leaveButton { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 10px; }
+.tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.lang { display: flex; background: var(--cream); border: 2px solid var(--ink); border-radius: 10px; box-shadow: var(--hard-sm); overflow: hidden; }
+.lang button { width: 34px; min-height: 40px; padding: 0; font-size: 12px; letter-spacing: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.lang button:active { transform: none; }
+.lang button:focus-visible { outline-offset: -3px; }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--gold); }
+@media (max-width: 389px) {
+  header { padding-left: 10px; padding-right: 10px; }
+  .brand { gap: 7px; }
+  .brand .tile { display: none; }
+  .brand h1 { font-size: 18px; }
+  .brand .rules { display: none; }
+  .tools { gap: 6px; }
+  #leaveButton { width: 40px; height: 40px; }
+}
 
 main { flex: 1; overflow-y: auto; padding: 14px 14px 24px; -webkit-overflow-scrolling: touch; }
 .view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; animation: rise .22s ease-out; }
@@ -192,24 +208,30 @@ button:disabled { opacity: .45; cursor: default; }
       <div class="tile"><svg class="icon" style="width:22px;height:22px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v2H5v-2zm2-11a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v7h2a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2h2V6zm2 1v6h6V7H9z"/></svg></div>
       <div>
         <h1>Monopoly Bank</h1>
-        <small><span class="pill" id="rolePill"></span><span>• Classic Rules</span></small>
+        <small><span class="pill" id="rolePill"></span><span class="rules">• <span data-i18n="classicRules">Classic Rules</span></span></small>
       </div>
     </div>
-    <button class="cream" id="leaveButton" aria-label="Leave game" hidden><svg class="icon"><use href="#i-rotate-right"/></svg></button>
+    <div class="tools">
+      <div class="lang" role="group" aria-label="Language" data-i18n-aria="language">
+        <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+        <button type="button" data-lang="es" lang="es" aria-label="Español">ES</button>
+      </div>
+      <button class="cream" id="leaveButton" aria-label="Leave game" hidden><svg class="icon"><use href="#i-rotate-right"/></svg></button>
+    </div>
   </header>
 
   <main>
-    <noscript><p class="notice">This app needs JavaScript.</p></noscript>
-    <p id="storageWarning" class="notice" hidden>This browser isn't saving data. Turn off Private Browsing, then reload.</p>
+    <noscript><p class="notice">This app needs JavaScript. / Esta app necesita JavaScript.</p></noscript>
+    <p id="storageWarning" class="notice" hidden data-i18n="storageWarning">This browser isn't saving data. Turn off Private Browsing, then reload.</p>
 
     <section class="view" data-view="start" hidden>
       <div class="card title-card">
         <div class="stripe"></div>
         <div class="pad">
-          <h2>New game</h2>
-          <p class="muted">One phone is the bank. Everyone else is a player.</p>
-          <button class="red big" id="chooseBank"><svg class="icon"><use href="#i-building-columns"/></svg>Bank</button>
-          <button class="green big" id="choosePlayer"><svg class="icon"><use href="#i-qrcode"/></svg>Player</button>
+          <h2 data-i18n="newGame">New game</h2>
+          <p class="muted" data-i18n="startIntro">One phone is the bank. Everyone else is a player.</p>
+          <button class="red big" id="chooseBank"><svg class="icon"><use href="#i-building-columns"/></svg><span data-i18n="bank">Bank</span></button>
+          <button class="green big" id="choosePlayer"><svg class="icon"><use href="#i-qrcode"/></svg><span data-i18n="player">Player</span></button>
         </div>
       </div>
     </section>
@@ -218,10 +240,10 @@ button:disabled { opacity: .45; cursor: default; }
       <div class="card title-card">
         <div class="stripe"></div>
         <div class="pad">
-          <h2>Bank</h2>
-          <p class="muted">Add everyone's name, then they join by scanning a code on this phone.</p>
-          <button class="green big" id="startGame">Start a new game</button>
-          <button data-home>Back</button>
+          <h2 data-i18n="bank">Bank</h2>
+          <p class="muted" data-i18n="newBankIntro">Add everyone's name, then they join by scanning a code on this phone.</p>
+          <button class="green big" id="startGame" data-i18n="startNew">Start a new game</button>
+          <button data-home data-i18n="back">Back</button>
         </div>
       </div>
     </section>
@@ -230,10 +252,10 @@ button:disabled { opacity: .45; cursor: default; }
       <div class="card title-card">
         <div class="stripe" style="background:var(--green)"></div>
         <div class="pad">
-          <h2>Join a game</h2>
-          <p class="muted">Ask the banker to show the join code, then scan it.</p>
-          <button class="green big" id="scanJoin"><svg class="icon"><use href="#i-camera"/></svg>Scan join code</button>
-          <button data-home>Back</button>
+          <h2 data-i18n="joinGame">Join a game</h2>
+          <p class="muted" data-i18n="joinIntro">Ask the banker to show the join code, then scan it.</p>
+          <button class="green big" id="scanJoin"><svg class="icon"><use href="#i-camera"/></svg><span data-i18n="scanJoin">Scan join code</span></button>
+          <button data-home data-i18n="back">Back</button>
         </div>
       </div>
     </section>
@@ -242,16 +264,16 @@ button:disabled { opacity: .45; cursor: default; }
       <div class="card title-card">
         <div class="stripe" style="background:var(--blue)"></div>
         <div class="pad">
-          <h2>Players</h2>
+          <h2 data-i18n="players">Players</h2>
           <p class="muted" id="rosterHint"></p>
           <ul class="roster" id="rosterList"></ul>
           <form id="addForm" class="addrow" autocomplete="off">
-            <input type="text" id="nameInput" maxlength="16" placeholder="Name" aria-label="Player name" enterkeyhint="done">
-            <button class="blue" type="submit">Add</button>
+            <input type="text" id="nameInput" maxlength="16" placeholder="Name" aria-label="Player name" data-i18n-ph="name" data-i18n-aria="playerNameLabel" enterkeyhint="done">
+            <button class="blue" type="submit" data-i18n="add">Add</button>
           </form>
           <div class="error" id="nameError" role="alert"></div>
-          <button class="green big" id="rosterJoin"><svg class="icon"><use href="#i-qrcode"/></svg>Show join code</button>
-          <button id="rosterBack" data-home>Back</button>
+          <button class="green big" id="rosterJoin"><svg class="icon"><use href="#i-qrcode"/></svg><span data-i18n="showJoin">Show join code</span></button>
+          <button id="rosterBack" data-home data-i18n="back">Back</button>
         </div>
       </div>
     </section>
@@ -260,10 +282,10 @@ button:disabled { opacity: .45; cursor: default; }
       <div class="card title-card">
         <div class="stripe" style="background:var(--green)"></div>
         <div class="pad">
-          <h2>Who are you?</h2>
+          <h2 data-i18n="whoAreYou">Who are you?</h2>
           <div class="names" id="pickList"></div>
-          <p class="muted">Not listed? Ask the banker to add you, then scan again.</p>
-          <button data-home>Cancel</button>
+          <p class="muted" data-i18n="notListed">Not listed? Ask the banker to add you, then scan again.</p>
+          <button data-home data-i18n="cancel">Cancel</button>
         </div>
       </div>
     </section>
@@ -279,17 +301,17 @@ button:disabled { opacity: .45; cursor: default; }
             <div class="text"><div class="kicker" id="playerKicker"></div><h2 id="playerName"></h2></div>
           </div>
           <div class="well">
-            <div class="kicker">Available cash balance</div>
+            <div class="kicker" data-i18n="balance">Available cash balance</div>
             <div class="figure" id="balance"></div>
           </div>
         </div>
       </div>
       <div class="row">
-        <button class="red big tall" id="payPlayer"><svg class="icon"><use href="#i-paper-plane"/></svg>Pay a player</button>
-        <button class="gold big tall" id="scanCode"><svg class="icon"><use href="#i-qrcode"/></svg>Scan a code</button>
+        <button class="red big tall" id="payPlayer"><svg class="icon"><use href="#i-paper-plane"/></svg><span data-i18n="payPlayer">Pay a player</span></button>
+        <button class="gold big tall" id="scanCode"><svg class="icon"><use href="#i-qrcode"/></svg><span data-i18n="scanCode">Scan a code</span></button>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>Recent activity</h3><button data-tab="ledger">View all</button></div>
+        <div class="panel-head"><h3 data-i18n="recentActivity">Recent activity</h3><button data-tab="ledger" data-i18n="viewAll">View all</button></div>
         <ul class="entries" id="playerRecent"></ul>
       </div>
     </section>
@@ -298,35 +320,35 @@ button:disabled { opacity: .45; cursor: default; }
     <section class="view" data-view="bank" hidden>
       <button class="green big wide" id="passGo">
         <span class="tile"><svg class="icon"><use href="#i-arrow-right-long"/></svg></span>
-        <span class="words">Pass GO!<small>Pay a player their salary</small></span>
+        <span class="words"><span data-i18n="passGo">Pass GO!</span><small data-i18n="passGoSub">Pay a player their salary</small></span>
         <span class="badge">+<span class="m">M</span>200</span>
       </button>
       <div class="row">
-        <button class="red big tall" id="bankPay"><svg class="icon"><use href="#i-paper-plane"/></svg>Pay</button>
-        <button class="gold big tall" id="bankCharge"><svg class="icon"><use href="#i-receipt"/></svg>Charge</button>
+        <button class="red big tall" id="bankPay"><svg class="icon"><use href="#i-paper-plane"/></svg><span data-i18n="pay">Pay</span></button>
+        <button class="gold big tall" id="bankCharge"><svg class="icon"><use href="#i-receipt"/></svg><span data-i18n="charge">Charge</span></button>
       </div>
       <div class="row">
-        <button class="cream" id="bankSet"><svg class="icon"><use href="#i-pen-to-square"/></svg>Set balance</button>
-        <button class="cream" id="showJoin"><svg class="icon"><use href="#i-qrcode"/></svg>Join code</button>
+        <button class="cream" id="bankSet"><svg class="icon"><use href="#i-pen-to-square"/></svg><span data-i18n="setBalance">Set balance</span></button>
+        <button class="cream" id="showJoin"><svg class="icon"><use href="#i-qrcode"/></svg><span data-i18n="joinCode">Join code</span></button>
       </div>
-      <button class="cream" id="editPlayers">Players</button>
-      <button class="blue big" id="playToo"><svg class="icon"><use href="#i-wallet"/></svg>Play on this phone too</button>
+      <button class="cream" id="editPlayers" data-i18n="players">Players</button>
+      <button class="blue big" id="playToo"><svg class="icon"><use href="#i-wallet"/></svg><span data-i18n="playToo">Play on this phone too</span></button>
       <div class="panel">
-        <div class="panel-head"><h3>Recent codes</h3><button data-tab="ledger">View all</button></div>
+        <div class="panel-head"><h3 data-i18n="recentCodes">Recent codes</h3><button data-tab="ledger" data-i18n="viewAll">View all</button></div>
         <ul class="entries" id="bankRecent"></ul>
       </div>
     </section>
 
     <!-- Passbook (both roles) -->
     <section class="view" data-view="ledger" hidden>
-      <div class="section-head"><h2>Bank passbook</h2><span class="count" id="ledgerCount"></span></div>
+      <div class="section-head"><h2 data-i18n="passbook">Bank passbook</h2><span class="count" id="ledgerCount"></span></div>
       <div class="panel passbook" id="walletBook">
         <div class="panel-head"><h3 id="walletTitle"></h3></div>
         <ul class="entries" id="ledgerList"></ul>
         <div class="serrated"></div>
       </div>
       <div class="panel passbook" id="bankBook">
-        <div class="panel-head"><h3>Codes issued</h3></div>
+        <div class="panel-head"><h3 data-i18n="codesIssued">Codes issued</h3></div>
         <ul class="entries" id="issuedList"></ul>
         <div class="serrated"></div>
       </div>
@@ -340,24 +362,24 @@ button:disabled { opacity: .45; cursor: default; }
           <div class="qr" id="qr"></div>
           <p class="muted" id="codeHint"></p>
           <button class="green big" id="codeDone"></button>
-          <button id="codeLater" data-home>Not yet, keep the code</button>
+          <button id="codeLater" data-home data-i18n="notYet">Not yet, keep the code</button>
         </div>
       </div>
     </section>
 
     <section class="view" data-view="scan" hidden>
-      <div class="section-head"><h2>Scan a code</h2></div>
+      <div class="section-head"><h2 data-i18n="scanCode">Scan a code</h2></div>
       <video id="video" playsinline muted autoplay></video>
       <p class="center muted" id="scanStatus" role="status"></p>
-      <label class="button gold" for="photoInput"><svg class="icon"><use href="#i-image"/></svg>Use a photo instead</label>
-      <button data-home>Cancel</button>
+      <label class="button gold" for="photoInput"><svg class="icon"><use href="#i-image"/></svg><span data-i18n="usePhoto">Use a photo instead</span></label>
+      <button data-home data-i18n="cancel">Cancel</button>
     </section>
   </main>
 
   <nav id="nav" hidden>
-    <button data-tab="home"><svg class="icon"><use id="homeIcon" href="#i-house"/></svg><span id="homeLabel">Home</span></button>
-    <button data-tab="wallet" id="walletTab" hidden><svg class="icon"><use href="#i-wallet"/></svg>My money</button>
-    <button data-tab="ledger"><svg class="icon"><use href="#i-receipt"/></svg>Ledger</button>
+    <button data-tab="home"><svg class="icon"><use id="homeIcon" href="#i-house"/></svg><span id="homeLabel"></span></button>
+    <button data-tab="wallet" id="walletTab" hidden><svg class="icon"><use href="#i-wallet"/></svg><span data-i18n="myMoney">My money</span></button>
+    <button data-tab="ledger"><svg class="icon"><use href="#i-receipt"/></svg><span data-i18n="ledger">Ledger</span></button>
   </nav>
 
   <div id="toast" role="status">
@@ -371,11 +393,11 @@ button:disabled { opacity: .45; cursor: default; }
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="amountTitle">
       <div class="modal-head" id="sheetHead">
         <h2><svg class="icon"><use id="amountIcon" href="#i-paper-plane"/></svg><span id="amountTitle"></span></h2>
-        <button class="cream" id="sheetClose" aria-label="Close"><svg class="icon"><use href="#i-xmark"/></svg></button>
+        <button class="cream" id="sheetClose" aria-label="Close" data-i18n-aria="close"><svg class="icon"><use href="#i-xmark"/></svg></button>
       </div>
       <div class="sheet-body">
         <div class="well">
-          <div class="kicker">Amount</div>
+          <div class="kicker" data-i18n="amount">Amount</div>
           <div class="figure" id="amountDisplay" aria-live="polite"></div>
           <div id="amountHint"></div>
         </div>
@@ -386,8 +408,8 @@ button:disabled { opacity: .45; cursor: default; }
           <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
           <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
           <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
-          <button class="aux" data-key="clear">Clear</button><button data-key="0">0</button>
-          <button class="aux" data-key="back" aria-label="Delete last digit"><svg class="icon"><use href="#i-delete-left"/></svg></button>
+          <button class="aux" data-key="clear" data-i18n="clear">Clear</button><button data-key="0">0</button>
+          <button class="aux" data-key="back" aria-label="Delete last digit" data-i18n-aria="deleteDigit"><svg class="icon"><use href="#i-delete-left"/></svg></button>
         </div>
         <div class="error" id="amountError" role="alert"></div>
         <button class="big" id="amountSubmit"></button>
@@ -399,7 +421,7 @@ button:disabled { opacity: .45; cursor: default; }
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
       <div class="modal-head" id="pickerHead">
         <h2 id="pickerTitle"></h2>
-        <button class="cream" id="pickerClose" aria-label="Close"><svg class="icon"><use href="#i-xmark"/></svg></button>
+        <button class="cream" id="pickerClose" aria-label="Close" data-i18n-aria="close"><svg class="icon"><use href="#i-xmark"/></svg></button>
       </div>
       <div class="sheet-body">
         <div class="names" id="pickerList"></div>
@@ -415,7 +437,7 @@ button:disabled { opacity: .45; cursor: default; }
       <p class="muted" id="dialogText"></p>
       <div class="figure" id="dialogBalance"></div>
       <div id="dialogButtons" class="row">
-        <button id="dialogCancel">Cancel</button>
+        <button id="dialogCancel" data-i18n="cancel">Cancel</button>
         <button class="red" id="dialogOk"></button>
       </div>
     </div>
@@ -12843,6 +12865,211 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var COLORS = ['#ED1B24', '#0072BB', '#1FB25A', '#F7941D', '#D93A96', '#955436', '#5B3F99', '#00857C'];
 
   var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- language ----------
+
+  var LANG_KEY = 'monopolyBank.lang';
+  var LANGS = ['en', 'es'];
+  // Each entry is [English, Spanish].
+  var TEXT = {
+    language: ['Language', 'Idioma'],
+    classicRules: ['Classic Rules', 'Reglas clásicas'],
+    bank: ['Bank', 'Banco'],
+    player: ['Player', 'Jugador'],
+    bankPlayer: ['Bank + Player', 'Banco + Jugador'],
+    eBanking: ['Electronic banking', 'Banca electrónica'],
+    storageWarning: ['This browser isn\'t saving data. Turn off Private Browsing, then reload.', 'Este navegador no está guardando datos. Desactiva la navegación privada y recarga.'],
+    newGame: ['New game', 'Nueva partida'],
+    startIntro: ['One phone is the bank. Everyone else is a player.', 'Un teléfono es el banco. Los demás son jugadores.'],
+    newBankIntro: ['Add everyone\'s name, then they join by scanning a code on this phone.', 'Agrega los nombres de todos. Luego entran escaneando un código en este teléfono.'],
+    startNew: ['Start a new game', 'Empezar partida'],
+    back: ['Back', 'Atrás'],
+    joinGame: ['Join a game', 'Entrar a una partida'],
+    joinIntro: ['Ask the banker to show the join code, then scan it.', 'Pide que te muestren el código de entrada en el banco y escanéalo.'],
+    scanJoin: ['Scan join code', 'Escanear código de entrada'],
+    players: ['Players', 'Jugadores'],
+    name: ['Name', 'Nombre'],
+    playerNameLabel: ['Player name', 'Nombre del jugador'],
+    add: ['Add', 'Agregar'],
+    showJoin: ['Show join code', 'Mostrar código de entrada'],
+    whoAreYou: ['Who are you?', '¿Quién eres?'],
+    notListed: ['Not listed? Ask the banker to add you, then scan again.', '¿No apareces? Pide que te agreguen en el banco y vuelve a escanear.'],
+    cancel: ['Cancel', 'Cancelar'],
+    balance: ['Available cash balance', 'Saldo disponible'],
+    payPlayer: ['Pay a player', 'Pagar a un jugador'],
+    scanCode: ['Scan a code', 'Escanear código'],
+    recentActivity: ['Recent activity', 'Actividad reciente'],
+    viewAll: ['View all', 'Ver todo'],
+    passGo: ['Pass GO!', '¡Pasa por Salida!'],
+    passGoSub: ['Pay a player their salary', 'Pagar el sueldo a un jugador'],
+    pay: ['Pay', 'Pagar'],
+    charge: ['Charge', 'Cobrar'],
+    setBalance: ['Set balance', 'Fijar saldo'],
+    joinCode: ['Join code', 'Código de entrada'],
+    playToo: ['Play on this phone too', 'Jugar también en este teléfono'],
+    recentCodes: ['Recent codes', 'Códigos recientes'],
+    passbook: ['Bank passbook', 'Libreta del banco'],
+    codesIssued: ['Codes issued', 'Códigos emitidos'],
+    myTransactions: ['My transactions', 'Mis movimientos'],
+    officialLog: ['Official transaction log', 'Registro oficial'],
+    entry: ['{n} entry', '{n} movimiento'],
+    entries: ['{n} entries', '{n} movimientos'],
+    notYet: ['Not yet, keep the code', 'Todavía no, guardar el código'],
+    usePhoto: ['Use a photo instead', 'Usar una foto'],
+    home: ['Home', 'Inicio'],
+    myMoney: ['My money', 'Mi dinero'],
+    ledger: ['Ledger', 'Historial'],
+    close: ['Close', 'Cerrar'],
+    amount: ['Amount', 'Cantidad'],
+    clear: ['Clear', 'Borrar'],
+    deleteDigit: ['Delete last digit', 'Borrar el último dígito'],
+    ok: ['OK', 'OK'],
+    endGame: ['End game', 'Terminar partida'],
+    leaveGame: ['Leave game', 'Salir de la partida'],
+    leave: ['Leave', 'Salir'],
+    notSavedTitle: ['Not saved', 'No se guardó'],
+    notSaved: ['This phone couldn\'t save, so nothing changed.', 'Este teléfono no pudo guardar, así que nada cambió.'],
+    me: ['Me', 'Yo'],
+    meTag: ['me', 'yo'],
+    joined: ['Joined the game', 'Entraste a la partida'],
+    fromBank: ['From the bank', 'Del banco'],
+    paidBank: ['Paid the bank', 'Pagaste al banco'],
+    setByBank: ['Balance set by bank', 'Saldo fijado por el banco'],
+    receivedFrom: ['From {name}', 'De {name}'],
+    paidTo: ['Paid {name}', 'Pagaste a {name}'],
+    passGoLabel: ['Pass GO', 'Salida'],
+    code: ['Code', 'Código'],
+    codeFor: ['Show code for {name}, {amount}', 'Mostrar código de {name}, {amount}'],
+    nothingYet: ['Nothing yet.', 'Todavía nada.'],
+    playerAlsoBank: ['Player · also the bank', 'Jugador · también el banco'],
+    pending: ['Has {name} scanned your {amount} payment?', '¿{name} ya escaneó tu pago de {amount}?'],
+    showCode: ['Show code', 'Ver código'],
+    yesScanned: ['Yes, scanned', 'Sí, ya'],
+    thatsMe: ['That\'s me', 'Soy yo'],
+    meChecked: ['Me ✓', 'Yo ✓'],
+    remove: ['Remove {name}', 'Quitar a {name}'],
+    rosterStarted: ['After adding someone, everyone scans the join code again to see them.', 'Después de agregar a alguien, todos vuelven a escanear el código de entrada para verlo.'],
+    rosterSetup: ['Add 2 to {max} players. If you\'re playing too, tap “That\'s me”.', 'Agrega de 2 a {max} jugadores. Si tú también juegas, toca “Soy yo”.'],
+    duplicate: ['{name} is already on the list.', '{name} ya está en la lista.'],
+    gameFull: ['The game is full.', 'La partida está llena.'],
+    enterName: ['Enter a name.', 'Escribe un nombre.'],
+    titlePay: ['Pay {name} {amount}', 'Pagar a {name} {amount}'],
+    titleCharge: ['Charge {name} {amount}', 'Cobrar a {name} {amount}'],
+    titleSet: ['Set {name} to {amount}', 'Saldo de {name}: {amount}'],
+    titleGo: ['Pass GO: {name} {amount}', 'Salida: {name} {amount}'],
+    theyScanned: ['They scanned it', 'Ya lo escaneó'],
+    done: ['Done', 'Listo'],
+    onlyPhone: ['Only {name}\'s phone will accept this code.', 'Solo el teléfono de {name} aceptará este código.'],
+    joinHint: ['Each player chooses Player, scans this and taps their name.', 'Cada jugador elige Jugador, escanea esto y toca su nombre.'],
+    notEnoughHave: ['Not enough money. You have {amount}.', 'No te alcanza. Tienes {amount}.'],
+    balanceUpdated: ['Balance updated', 'Saldo actualizado'],
+    paidAmount: ['Paid {amount}', 'Pagaste {amount}'],
+    receivedAmount: ['Received {amount}', 'Recibiste {amount}'],
+    yourBalance: ['Your balance is {amount}.', 'Tu saldo es {amount}.'],
+    payWho: ['Pay who?', '¿A quién le pagas?'],
+    goWho: ['Who passed GO?', '¿Quién pasó por la Salida?'],
+    chargeWho: ['Charge who?', '¿A quién le cobras?'],
+    setWho: ['Whose balance?', '¿El saldo de quién?'],
+    someoneMissing: ['Someone missing? Scan the join code again.', '¿Falta alguien? Vuelve a escanear el código de entrada.'],
+    whichOne: ['Which one are you?', '¿Cuál eres tú?'],
+    addUnderPlayers: ['Not listed? Add your name under Players first.', '¿No apareces? Primero agrega tu nombre en Jugadores.'],
+    welcome: ['Welcome, {name}', 'Hola, {name}'],
+    startWith: ['You start with {amount}.', 'Empiezas con {amount}.'],
+    sheetPay: ['Pay {name}', 'Pagar a {name}'],
+    sheetPayMe: ['Pay me', 'Pagarme'],
+    sheetCharge: ['Charge {name}', 'Cobrar a {name}'],
+    sheetChargeMe: ['Charge me', 'Cobrarme'],
+    sheetSet: ['Set balance: {name}', 'Fijar saldo: {name}'],
+    sheetSetMe: ['Set my balance', 'Fijar mi saldo'],
+    hintTransfer: ['You have {amount}. It leaves your balance when you pay.', 'Tienes {amount}. Se descuenta de tu saldo al pagar.'],
+    hintSet: ['The balance becomes this amount.', 'El saldo queda en esta cantidad.'],
+    updateMine: ['Update my balance', 'Actualizar mi saldo'],
+    makePay: ['Make pay code', 'Crear código de pago'],
+    makeCharge: ['Make charge code', 'Crear código de cobro'],
+    makeSet: ['Make balance code', 'Crear código de saldo'],
+    enterAmount: ['Enter an amount greater than {amount}.', 'Escribe una cantidad mayor que {amount}.'],
+    isBankTitle: ['This phone is the bank', 'Este teléfono es el banco'],
+    isBank: ['Players scan the join code on their own phones.', 'Los jugadores escanean el código de entrada en sus propios teléfonos.'],
+    differentTitle: ['Different game', 'Otra partida'],
+    different: ['Leave your current game before joining a new one.', 'Sal de tu partida actual antes de entrar a una nueva.'],
+    alreadyInTitle: ['You\'re already in', 'Ya estás dentro'],
+    unchanged: ['Your balance has not changed.', 'Tu saldo no cambió.'],
+    listUpdated: ['Player list updated', 'Lista de jugadores actualizada'],
+    youAre: ['You\'re {name}?', '¿Eres {name}?'],
+    onlyAccept: ['This phone will only accept payments for {name}.', 'Este teléfono solo aceptará pagos para {name}.'],
+    joinFirstTitle: ['Join first', 'Primero entra'],
+    joinFirst: ['Join the game before scanning other codes.', 'Entra a la partida antes de escanear otros códigos.'],
+    wrongGameTitle: ['Wrong game', 'Partida equivocada'],
+    wrongGame: ['This code is from another game.', 'Este código es de otra partida.'],
+    ownTitle: ['Your own code', 'Es tu propio código'],
+    own: ['Show it to {name}.', 'Muéstraselo a {name}.'],
+    cheaterTitle: ['Don\'t be a cheater!', '¡No hagas trampa!'],
+    cheaterPay: ['This payment is for {name}.', 'Este pago es para {name}.'],
+    cheaterSet: ['This balance change is for {name}.', 'Este cambio de saldo es para {name}.'],
+    usedTitle: ['Already scanned', 'Ya se escaneó'],
+    used: ['This code has been used on this phone. Your balance has not changed.', 'Este código ya se usó en este teléfono. Tu saldo no cambió.'],
+    notEnoughTitle: ['Not enough money', 'No te alcanza'],
+    chargeShort: ['This charge is {amount}. Raise the money, then scan the code again.', 'Este cobro es de {amount}. Junta el dinero y vuelve a escanear el código.'],
+    chargedByBank: ['Charged by the bank.', 'Cobro del banco.'],
+    bankSetTo: ['The bank set your balance to {amount}.', 'El banco fijó tu saldo en {amount}.'],
+    fromName: ['From {name}.', 'De {name}.'],
+    fromTheBank: ['From the bank.', 'Del banco.'],
+    cancelSetupTitle: ['Cancel setup?', '¿Cancelar?'],
+    cancelSetup: ['The list of names will be deleted.', 'Se borrará la lista de nombres.'],
+    delete: ['Delete', 'Borrar'],
+    endTitle: ['End game?', '¿Terminar partida?'],
+    endBank: ['Its codes stop working for a new game, and every player will have to leave and join again.', 'Sus códigos no sirven para una partida nueva, y cada jugador tendrá que salir y volver a entrar.'],
+    endOwn: ['Your own balance and history will be deleted.', 'Se borrarán tu saldo y tu historial.'],
+    leaveTitle: ['Leave game?', '¿Salir de la partida?'],
+    leaveText: ['Your balance and history will be deleted.', 'Se borrarán tu saldo y tu historial.'],
+    lostCode: ['A payment may not have been scanned yet, and its code will be lost.', 'Puede que un pago no se haya escaneado y se perderá su código.'],
+    cameraFallback: ['Can\'t use the camera. Allow camera access, or use a photo of the code.', 'No se puede usar la cámara. Permite el acceso o usa una foto del código.'],
+    cameraStarting: ['Starting camera…', 'Abriendo la cámara…'],
+    cameraPoint: ['Point the camera at the code.', 'Apunta la cámara al código.'],
+    notOurs: ['That isn\'t a Monopoly Bank code.', 'Ese no es un código de Monopoly Bank.'],
+    unreadableTitle: ['Couldn\'t read that', 'No se pudo leer'],
+    noCode: ['No code found in the photo. Try again with the whole code in view.', 'No hay ningún código en la foto. Intenta de nuevo con el código completo.'],
+    notPhoto: ['That file isn\'t a photo this browser can open.', 'Ese archivo no es una foto que este navegador pueda abrir.']
+  };
+
+  function savedLanguage() {
+    try {
+      var saved = localStorage.getItem(LANG_KEY);
+      if (LANGS.indexOf(saved) >= 0) return saved;
+    } catch (e) {}
+    return /^es/i.test(navigator.language || '') ? 'es' : 'en';
+  }
+  var lang = savedLanguage();
+
+  function t(key, values) {
+    return TEXT[key][LANGS.indexOf(lang)].replace(/\{(\w+)\}/g, function (_, k) { return values[k]; });
+  }
+
+  // Text that is written in the page itself.
+  function translatePage() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(function (n) { n.textContent = t(n.getAttribute('data-i18n')); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(function (n) { n.setAttribute('aria-label', t(n.getAttribute('data-i18n-aria'))); });
+    document.querySelectorAll('[data-i18n-ph]').forEach(function (n) { n.placeholder = t(n.getAttribute('data-i18n-ph')); });
+    document.querySelectorAll('[data-lang]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang));
+    });
+  }
+
+  // The switch is covered while a sheet or pop-up is open, so only the screen underneath needs redrawing.
+  function setLanguage(next) {
+    if (next === lang) return;
+    lang = next;
+    try { localStorage.setItem(LANG_KEY, next); } catch (e) {}
+    translatePage();
+    $('toast').classList.remove('on');
+    var s = load();
+    banner(s);
+    if (view === 'code' && codeAgain) codeAgain();
+    else if (view === 'roster') { $('nameError').textContent = ''; showRoster(); }
+    else if (view === 'scan') scanStatus(statusKey);
+    else if (view === 'player' || view === 'bank' || view === 'ledger') render(s);
+  }
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
   var view = 'start';
@@ -12852,6 +13079,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var amountTarget = null;   // player id the amount is for
   var digits = '';           // amount typed on the keypad
   var shownCodeId = null;
+  var codeAgain = null;      // redraws the code on screen
+  var statusKey = null;      // what the scan screen is saying
   var dialogAction = null;
   var toastTimer = null;
 
@@ -12879,7 +13108,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return true;
     } catch (e) {
       $('storageWarning').hidden = false;
-      message('Not saved', "This phone couldn't save, so nothing changed.");
+      message(t('notSavedTitle'), t('notSaved'));
       return false;
     }
   }
@@ -12962,7 +13191,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var b = el('button');
       b.type = 'button';
       b.appendChild(dot(s, p.id));
-      b.appendChild(el('span', '', p.name + (p.id === s.me ? ' (me)' : '')));
+      b.appendChild(el('span', '', p.name + (p.id === s.me ? ' (' + t('meTag') + ')' : '')));
       b.onclick = function () { onPick(p.id); };
       box.appendChild(b);
     });
@@ -12988,15 +13217,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('dialog').hidden = true;
   }
 
+  function banner(s) {
+    $('leaveButton').hidden = !s.role;
+    $('leaveButton').setAttribute('aria-label', t(s.role === 'bank' ? 'endGame' : 'leaveGame'));
+    $('rolePill').textContent = t(s.role === 'bank' ? (s.me ? 'bankPlayer' : 'bank')
+      : s.role === 'player' ? 'player' : 'eBanking');
+  }
+
   function home() {
     var s = load();
     joining = null;
     shownCodeId = null;
     closeOverlays();
-    $('leaveButton').hidden = !s.role;
-    $('leaveButton').setAttribute('aria-label', s.role === 'bank' ? 'End game' : 'Leave game');
-    $('rolePill').textContent = s.role === 'bank' ? (s.me ? 'Bank + Player' : 'Bank')
-      : s.role === 'player' ? 'Player' : 'Electronic banking';
+    banner(s);
     if (!s.role) { tab = 'home'; return show('start'); }
     if (s.role === 'bank' && !s.started) return showRoster();
     if (tab === 'wallet' && !(s.role === 'bank' && s.me)) tab = 'home';
@@ -13012,7 +13245,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var bank = s.role === 'bank';
     var both = bank && !!s.me;
     $('walletTab').hidden = !both;
-    $('homeLabel').textContent = both ? 'Bank' : 'Home';
+    $('homeLabel').textContent = t(both ? 'bank' : 'home');
     $('homeIcon').setAttribute('href', both ? '#i-building-columns' : '#i-house');
     if (bank) {
       $('playToo').hidden = both;
@@ -13024,9 +13257,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     $('walletBook').hidden = !s.me;
     $('bankBook').hidden = !bank;
-    $('walletTitle').textContent = bank ? 'My transactions' : 'Official transaction log';
+    $('walletTitle').textContent = t(bank ? 'myTransactions' : 'officialLog');
     var count = s.history.length + s.issued.length;
-    $('ledgerCount').textContent = count + (count === 1 ? ' entry' : ' entries');
+    $('ledgerCount').textContent = t(count === 1 ? 'entry' : 'entries', { n: count });
     fill($('ledgerList'), s.history, false, Infinity);
     fill($('issuedList'), s.issued, true, Infinity);
   }
@@ -13043,7 +13276,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (opts.balance !== undefined) setMoney($('dialogBalance'), opts.balance);
     $('dialogCancel').hidden = !opts.onOk;
     $('dialogButtons').className = opts.onOk ? 'row' : '';
-    $('dialogOk').textContent = opts.ok || 'OK';
+    $('dialogOk').textContent = opts.ok || t('ok');
     dialogAction = opts.onOk || null;
     $('dialog').hidden = false;
     (opts.onOk ? $('dialogCancel') : $('dialogOk')).focus();
@@ -13064,19 +13297,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   var LABELS = {
-    join: function () { return 'Joined the game'; },
-    pay: function () { return 'From the bank'; },
-    charge: function () { return 'Paid the bank'; },
-    set: function () { return 'Balance set by bank'; },
-    received: function (e) { return 'From ' + e.who; },
-    sent: function (e) { return 'Paid ' + e.who; }
+    join: function () { return t('joined'); },
+    pay: function () { return t('fromBank'); },
+    charge: function () { return t('paidBank'); },
+    set: function () { return t('setByBank'); },
+    received: function (e) { return t('receivedFrom', { name: e.who }); },
+    sent: function (e) { return t('paidTo', { name: e.who }); }
   };
-  var BANK_LABELS = { pay: 'Pay', charge: 'Charge', set: 'Set balance', go: 'Pass GO' };
+  var BANK_LABELS = { pay: 'pay', charge: 'charge', set: 'setBalance', go: 'passGoLabel' };
 
   function entryRow(e, bank) {
     var li = el('li');
-    var what = el('span', 'what', bank ? BANK_LABELS[e.type] + ' · ' + (e.toMe ? 'me' : e.who) : LABELS[e.type](e));
-    what.appendChild(el('span', 'when', new Date(e.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+    var what = el('span', 'what', bank ? t(BANK_LABELS[e.type]) + ' · ' + (e.toMe ? t('meTag') : e.who) : LABELS[e.type](e));
+    what.appendChild(el('span', 'when', new Date(e.ts).toLocaleTimeString(lang === 'es' ? 'es-MX' : 'en-US', { hour: 'numeric', minute: '2-digit' })));
     li.appendChild(what);
 
     var prefix = '', cls = 'sum';
@@ -13090,8 +13323,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     li.appendChild(sum);
 
     if (e.code) {
-      var b = el('button', 'mini', 'Code');
-      b.setAttribute('aria-label', 'Show code for ' + e.who + ', ' + money(e.amount));
+      var b = el('button', 'mini', t('code'));
+      b.setAttribute('aria-label', t('codeFor', { name: e.who, amount: money(e.amount) }));
       b.onclick = function () { showCode(e.id); };
       li.appendChild(b);
     }
@@ -13100,7 +13333,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function fill(list, entries, bank, limit) {
     list.textContent = '';
-    if (!entries.length) list.appendChild(el('li', 'muted', 'Nothing yet.'));
+    if (!entries.length) list.appendChild(el('li', 'muted', t('nothingYet')));
     entries.slice().reverse().slice(0, limit).forEach(function (e) {
       list.appendChild(entryRow(e, bank));
     });
@@ -13108,7 +13341,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function renderPlayer(s) {
     var name = nameOf(s, s.me);
-    $('playerKicker').textContent = s.role === 'bank' ? 'Player · also the bank' : 'Player';
+    $('playerKicker').textContent = t(s.role === 'bank' ? 'playerAlsoBank' : 'player');
     $('playerName').textContent = name;
     $('playerToken').textContent = Array.from(name)[0].toUpperCase();
     $('playerToken').style.background = $('playerStripe').style.background = colorOf(s, s.me);
@@ -13119,11 +13352,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var waiting = s.history.filter(function (e) { return e.pending; });
     pending.hidden = !waiting.length;
     waiting.forEach(function (e) {
-      var box = el('div', 'notice', 'Has ' + e.who + ' scanned your ' + money(e.amount) + ' payment?');
+      var box = el('div', 'notice', t('pending', { name: e.who, amount: money(e.amount) }));
       var row = el('div', 'row');
-      var again = el('button', '', 'Show code');
+      var again = el('button', '', t('showCode'));
       again.onclick = function () { showCode(e.id); };
-      var done = el('button', 'green', 'Yes, scanned');
+      var done = el('button', 'green', t('yesScanned'));
       done.onclick = function () { markScanned(e.id); };
       row.appendChild(again);
       row.appendChild(done);
@@ -13144,22 +13377,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       li.appendChild(dot(s, p.id));
       li.appendChild(el('span', 'who-name', p.name));
       if (!s.started) {
-        var mine = el('button', 'mini' + (s.me === p.id ? ' gold' : ''), s.me === p.id ? 'Me ✓' : "That's me");
+        var mine = el('button', 'mini' + (s.me === p.id ? ' gold' : ''), t(s.me === p.id ? 'meChecked' : 'thatsMe'));
         mine.setAttribute('aria-pressed', String(s.me === p.id));
         mine.onclick = function () { toggleMe(p.id); };
         var remove = el('button', 'mini', '✕');
-        remove.setAttribute('aria-label', 'Remove ' + p.name);
+        remove.setAttribute('aria-label', t('remove', { name: p.name }));
         remove.onclick = function () { removePlayer(p.id); };
         li.appendChild(mine);
         li.appendChild(remove);
       } else if (s.me === p.id) {
-        li.appendChild(el('span', 'count', 'Me'));
+        li.appendChild(el('span', 'count', t('me')));
       }
       list.appendChild(li);
     });
-    $('rosterHint').textContent = s.started
-      ? 'After adding someone, everyone scans the join code again to see them.'
-      : 'Add 2 to ' + MAX_PLAYERS + " players. If you're playing too, tap “That's me”.";
+    $('rosterHint').textContent = s.started ? t('rosterStarted') : t('rosterSetup', { max: MAX_PLAYERS });
     $('addForm').hidden = s.players.length >= MAX_PLAYERS;
     $('rosterJoin').disabled = s.players.length < 2;
     $('rosterBack').hidden = !s.started;
@@ -13177,7 +13408,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (s.role !== 'bank') return home();
     var taken = s.players.some(function (p) { return p.name.toLowerCase() === name.toLowerCase(); });
     if (!name || taken || s.players.length >= MAX_PLAYERS) {
-      $('nameError').textContent = taken ? name + ' is already on the list.' : name ? 'The game is full.' : 'Enter a name.';
+      $('nameError').textContent = taken ? t('duplicate', { name: name }) : t(name ? 'gameFull' : 'enterName');
       return;
     }
     s.players.push({ id: 'p' + s.nextId++, name: name });
@@ -13244,7 +13475,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('codeTitle').textContent = opts.title;
     $('codeHint').textContent = opts.hint;
     drawQr(opts.code);
-    $('codeDone').textContent = opts.doneText || 'Done';
+    $('codeDone').textContent = opts.doneText || t('done');
     $('codeStripe').style.background = opts.color || 'var(--red)';
     closeOverlays();
     $('codeLater').hidden = !opts.transfer;
@@ -13259,16 +13490,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var transfer = !!e;
     e = e || find(s.issued);
     if (!e) return home();
-    var amount = money(e.amount);
-    var title = e.type === 'set' ? 'Set ' + e.who + ' to ' + amount
-      : e.type === 'charge' ? 'Charge ' + e.who + ' ' + amount
-      : e.type === 'go' ? 'Pass GO: ' + e.who + ' ' + amount
-      : 'Pay ' + e.who + ' ' + amount;
+    codeAgain = function () { showCode(id); };
+    var key = e.type === 'set' ? 'titleSet' : e.type === 'charge' ? 'titleCharge' : e.type === 'go' ? 'titleGo' : 'titlePay';
+    var title = t(key, { name: e.who, amount: money(e.amount) });
     presentCode({
       id: e.id, transfer: transfer, code: e.code, title: title,
-      doneText: transfer ? 'They scanned it' : 'Done',
+      doneText: t(transfer ? 'theyScanned' : 'done'),
       color: { charge: 'var(--gold)', set: 'var(--blue)', go: 'var(--green)' }[e.type],
-      hint: 'Only ' + e.who + "'s phone will accept this code."
+      hint: t('onlyPhone', { name: e.who })
     });
   }
 
@@ -13289,10 +13518,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     tab = 'home';
     home(); // updates the banner before the code covers the screen
+    codeAgain = showJoinCode;
     presentCode({
       color: 'var(--green)',
-      title: 'Join code',
-      hint: 'Each player chooses Player, scans this and taps their name.',
+      title: t('joinCode'),
+      hint: t('joinHint'),
       code: encode({ gameId: s.gameId, id: 'join', type: 'join', amount: START_BALANCE, sender: 'Bank',
         players: s.players.map(function (p) { return [p.id, p.name]; }), banker: s.me || undefined })
     });
@@ -13319,7 +13549,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (s.role !== 'bank' || !s.me) return home();
     var type = label === 'go' ? 'pay' : label;
     if (type === 'charge' && amount > s.balance) {
-      $('amountError').textContent = 'Not enough money. You have ' + money(s.balance) + '.';
+      $('amountError').textContent = t('notEnoughHave', { amount: money(s.balance) });
       return;
     }
     var id = newId();
@@ -13329,19 +13559,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     s.issued.push({ id: id, type: label, amount: amount, ts: now, to: s.me, who: nameOf(s, s.me), toMe: true });
     if (save(s)) {
       home();
-      toast(type === 'set' ? 'Balance updated' : (type === 'charge' ? 'Paid ' : 'Received ') + money(amount),
-        'Your balance is ' + money(s.balance) + '.');
+      toast(type === 'set' ? t('balanceUpdated') : t(type === 'charge' ? 'paidAmount' : 'receivedAmount', { amount: money(amount) }),
+        t('yourBalance', { amount: money(s.balance) }));
     }
   }
 
   // ---------- who is it for ----------
 
   var PICKERS = {
-    pay:      { title: 'Pay who?', head: '' },
-    go:       { title: 'Who passed GO?', head: '' },
-    charge:   { title: 'Charge who?', head: 'gold' },
-    set:      { title: "Whose balance?", head: 'blue' },
-    transfer: { title: 'Pay who?', head: '' }
+    pay:      { title: 'payWho', head: '' },
+    go:       { title: 'goWho', head: '' },
+    charge:   { title: 'chargeWho', head: 'gold' },
+    set:      { title: 'setWho', head: 'blue' },
+    transfer: { title: 'payWho', head: '' }
   };
 
   function openPicker(title, head, players, hint, onPick) {
@@ -13360,8 +13590,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function choosePlayer(action) {
     var s = load();
     var players = action === 'transfer' ? s.players.filter(function (p) { return p.id !== s.me; }) : s.players;
-    var hint = action === 'transfer' && s.role === 'player' ? 'Someone missing? Scan the join code again.' : '';
-    openPicker(PICKERS[action].title, PICKERS[action].head, players, hint, function (id) {
+    var hint = action === 'transfer' && s.role === 'player' ? t('someoneMissing') : '';
+    openPicker(t(PICKERS[action].title), PICKERS[action].head, players, hint, function (id) {
       if (action !== 'go') return askAmount(action, id);
       if (id === load().me) applyToMe('go', GO_AMOUNT);
       else issue('go', id, GO_AMOUNT);
@@ -13370,14 +13600,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function playToo() {
     var s = load();
-    openPicker('Which one are you?', 'blue', s.players, 'Not listed? Add your name under Players first.', function (id) {
+    openPicker(t('whichOne'), 'blue', s.players, t('addUnderPlayers'), function (id) {
       var now = load();
       if (now.role !== 'bank' || now.me) return home();
       openWallet(now, id, START_BALANCE);
       if (save(now)) {
         tab = 'wallet';
         home();
-        toast('Welcome, ' + nameOf(now, id), 'You start with ' + money(now.balance) + '.');
+        toast(t('welcome', { name: nameOf(now, id) }), t('startWith', { amount: money(now.balance) }));
       }
     });
   }
@@ -13397,16 +13627,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     amountTarget = target;
     digits = '';
     var sheet = SHEETS[action];
-    var who = target === s.me ? 'me' : nameOf(s, target);
-    $('amountTitle').textContent = action === 'charge' ? 'Charge ' + who
-      : action === 'set' ? 'Set balance: ' + who
-      : 'Pay ' + who;
+    var key = action === 'charge' ? 'sheetCharge' : action === 'set' ? 'sheetSet' : 'sheetPay';
+    $('amountTitle').textContent = t(target === s.me ? key + 'Me' : key, { name: nameOf(s, target) });
     $('sheetHead').className = 'modal-head ' + sheet.head;
     $('amountIcon').setAttribute('href', '#i-' + sheet.icon);
     $('amountSubmit').className = 'big ' + sheet.button;
     $('amountHint').textContent =
-      action === 'transfer' ? 'You have ' + money(s.balance) + '. It leaves your balance when you pay.' :
-      action === 'set' ? 'The balance becomes this amount.' : '';
+      action === 'transfer' ? t('hintTransfer', { amount: money(s.balance) }) :
+      action === 'set' ? t('hintSet') : '';
     updateAmount();
     $('sheet').hidden = false;
     $('sheetClose').focus();
@@ -13419,9 +13647,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     setMoney($('amountDisplay'), n);
     $('amountError').textContent = '';
     $('amountSubmit').textContent =
-      amountAction === 'transfer' ? 'Pay ' + nameOf(s, amountTarget) + (n ? ' ' + money(n) : '')
-      : mine ? 'Update my balance'
-      : { pay: 'Make pay code', charge: 'Make charge code', set: 'Make balance code' }[amountAction];
+      amountAction === 'transfer' ? t('sheetPay', { name: nameOf(s, amountTarget) }) + (n ? ' ' + money(n) : '')
+      : t(mine ? 'updateMine' : { pay: 'makePay', charge: 'makeCharge', set: 'makeSet' }[amountAction]);
   }
 
   function press(key) {
@@ -13435,7 +13662,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if ($('sheet').hidden) return;
     var n = Number(digits || 0);
     if (!digits || (n === 0 && amountAction !== 'set')) {
-      $('amountError').textContent = 'Enter an amount greater than ' + money(0) + '.';
+      $('amountError').textContent = t('enterAmount', { amount: money(0) });
       return;
     }
     if (amountAction === 'transfer') return confirmTransfer(amountTarget, n);
@@ -13447,7 +13674,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var s = load();
     if (!s.me || to === s.me || !player(s, to)) return home();
     if (amount > s.balance) {
-      $('amountError').textContent = 'Not enough money. You have ' + money(s.balance) + '.';
+      $('amountError').textContent = t('notEnoughHave', { amount: money(s.balance) });
       return;
     }
     var id = newId();
@@ -13462,16 +13689,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // ---------- joining ----------
 
   function receiveJoin(s, code) {
-    if (s.role === 'bank') return message('This phone is the bank', 'Players scan the join code on their own phones.');
+    if (s.role === 'bank') return message(t('isBankTitle'), t('isBank'));
     if (s.role === 'player') {
-      if (s.gameId !== code.gameId) return message('Different game', 'Leave your current game before joining a new one.');
+      if (s.gameId !== code.gameId) return message(t('differentTitle'), t('different'));
       var changed = JSON.stringify(s.players) !== JSON.stringify(code.players);
-      if (!changed) return message("You're already in", 'Your balance has not changed.', s.balance);
+      if (!changed) return message(t('alreadyInTitle'), t('unchanged'), s.balance);
       s.players = code.players;
       if (save(s)) {
         tab = 'home';
         home();
-        toast('Player list updated', 'Your balance has not changed.');
+        toast(t('listUpdated'), t('unchanged'));
       }
       return;
     }
@@ -13487,7 +13714,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!code) return home();
     var name = nameOf(code, id);
     dialog({
-      title: "You're " + name + '?', text: 'This phone will only accept payments for ' + name + '.', ok: "That's me",
+      title: t('youAre', { name: name }), text: t('onlyAccept', { name: name }), ok: t('thatsMe'),
       onOk: function () {
         var s = load();
         if (s.role) return home();
@@ -13499,7 +13726,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         if (save(s)) {
           tab = 'home';
           home();
-          toast('Welcome, ' + name, 'You start with ' + money(s.balance) + '.');
+          toast(t('welcome', { name: name }), t('startWith', { amount: money(s.balance) }));
         }
       }
     });
@@ -13510,17 +13737,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function receive(code) {
     var s = load();
     if (code.type === 'join') return receiveJoin(s, code);
-    if (!s.me) return message('Join first', 'Join the game before scanning other codes.');
-    if (code.gameId !== s.gameId) return message('Wrong game', 'This code is from another game.');
+    if (!s.me) return message(t('joinFirstTitle'), t('joinFirst'));
+    if (code.gameId !== s.gameId) return message(t('wrongGameTitle'), t('wrongGame'));
 
     if (code.to !== s.me) {
       var mine = s.history.some(function (e) { return e.id === code.id && e.type === 'sent'; });
-      if (mine) return message('Your own code', 'Show it to ' + code.toName + '.', s.balance);
-      return message("Don't be a cheater!",
-        (code.type === 'set' ? 'This balance change is for ' : 'This payment is for ') + code.toName + '.');
+      if (mine) return message(t('ownTitle'), t('own', { name: code.toName }), s.balance);
+      return message(t('cheaterTitle'), t(code.type === 'set' ? 'cheaterSet' : 'cheaterPay', { name: code.toName }));
     }
     if (s.used.indexOf(code.id) >= 0) {
-      return message('Already scanned', 'This code has been used on this phone. Your balance has not changed.', s.balance);
+      return message(t('usedTitle'), t('used'), s.balance);
     }
 
     var entry = { id: code.id, type: code.type, amount: code.amount, ts: Date.now() };
@@ -13528,25 +13754,24 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (code.type === 'charge') {
       if (code.amount > s.balance) {
         // Not marked as used: the same code works once the player has the money.
-        return message('Not enough money',
-          'This charge is ' + money(code.amount) + '. Raise the money, then scan the code again.', s.balance);
+        return message(t('notEnoughTitle'), t('chargeShort', { amount: money(code.amount) }), s.balance);
       }
       s.balance -= code.amount;
-      title = 'Paid ' + money(code.amount);
-      text = 'Charged by the bank.';
+      title = t('paidAmount', { amount: money(code.amount) });
+      text = t('chargedByBank');
     } else if (code.type === 'set') {
       s.balance = code.amount;
-      title = 'Balance updated';
-      text = 'The bank set your balance to ' + money(code.amount) + '.';
+      title = t('balanceUpdated');
+      text = t('bankSetTo', { amount: money(code.amount) });
     } else {
       s.balance += code.amount;
-      title = 'Received ' + money(code.amount);
+      title = t('receivedAmount', { amount: money(code.amount) });
       if (code.type === 'transfer') {
         entry.type = 'received';
         entry.who = code.sender;
-        text = 'From ' + code.sender + '.';
+        text = t('fromName', { name: code.sender });
       } else {
-        text = 'From the bank.';
+        text = t('fromTheBank');
       }
     }
     s.used.push(code.id);
@@ -13563,16 +13788,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var s = load();
     var bank = s.role === 'bank';
     var setup = bank && !s.started;
-    var text = setup ? 'The list of names will be deleted.'
-      : bank ? 'Its codes stop working for a new game, and every player will have to leave and join again.' +
-        (s.me ? ' Your own balance and history will be deleted.' : '')
-      : 'Your balance and history will be deleted.';
-    if (s.history.some(function (e) { return e.pending; })) {
-      text = 'A payment may not have been scanned yet, and its code will be lost. ' + text;
-    }
+    var text = setup ? t('cancelSetup')
+      : bank ? t('endBank') + (s.me ? ' ' + t('endOwn') : '')
+      : t('leaveText');
+    if (s.history.some(function (e) { return e.pending; })) text = t('lostCode') + ' ' + text;
     dialog({
-      title: setup ? 'Cancel setup?' : bank ? 'End game?' : 'Leave game?',
-      text: text, ok: setup ? 'Delete' : bank ? 'End game' : 'Leave',
+      title: t(setup ? 'cancelSetupTitle' : bank ? 'endTitle' : 'leaveTitle'),
+      text: text, ok: t(setup ? 'delete' : bank ? 'endGame' : 'leave'),
       onOk: function () {
         var now = load();
         var fresh = blank();
@@ -13611,19 +13833,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $('video').srcObject = null;
   }
 
+  function scanStatus(key) {
+    statusKey = key;
+    $('scanStatus').textContent = t(key);
+  }
+
   function startScanner() {
     stopScanner();
     show('scan');
     var run = scanRun;
     var video = $('video');
-    var status = $('scanStatus');
-    var fallback = "Can't use the camera. Allow camera access, or use a photo of the code.";
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      status.textContent = fallback;
+      scanStatus('cameraFallback');
       return;
     }
-    status.textContent = 'Starting camera…';
+    scanStatus('cameraStarting');
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
       .then(function (media) {
         if (run !== scanRun) { media.getTracks().forEach(function (t) { t.stop(); }); return; }
@@ -13631,7 +13856,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         video.srcObject = media;
         var playing = video.play();
         if (playing) playing.catch(function () {});
-        status.textContent = 'Point the camera at the code.';
+        scanStatus('cameraPoint');
         (function tick() {
           if (run !== scanRun) return;
           if (video.readyState >= 2 && video.videoWidth) {
@@ -13639,14 +13864,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
             if (text) {
               var code = decode(text);
               if (code) { stopScanner(); receive(code); return; }
-              status.textContent = "That isn't a Monopoly Bank code.";
+              scanStatus('notOurs');
             }
           }
           timer = setTimeout(tick, 120);
         })();
       })
       .catch(function () {
-        if (run === scanRun) status.textContent = fallback;
+        if (run === scanRun) scanStatus('cameraFallback');
       });
   }
 
@@ -13658,7 +13883,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var url = URL.createObjectURL(file);
     var img = new Image();
     var fail = function (text) {
-      message("Couldn't read that", text);
+      message(t('unreadableTitle'), text);
     };
     img.onload = function () {
       var text = null;
@@ -13667,20 +13892,23 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         return text;
       });
       URL.revokeObjectURL(url);
-      if (!text) return fail('No code found in the photo. Try again with the whole code in view.');
+      if (!text) return fail(t('noCode'));
       var code = decode(text);
-      if (!code) return fail("That isn't a Monopoly Bank code.");
+      if (!code) return fail(t('notOurs'));
       receive(code);
     };
     img.onerror = function () {
       URL.revokeObjectURL(url);
-      fail("That file isn't a photo this browser can open.");
+      fail(t('notPhoto'));
     };
     img.src = url;
   }
 
   // ---------- wiring ----------
 
+  document.querySelectorAll('[data-lang]').forEach(function (b) {
+    b.onclick = function () { setLanguage(b.getAttribute('data-lang')); };
+  });
   $('chooseBank').onclick = function () { show('newBank'); };
   $('choosePlayer').onclick = function () { show('joinIntro'); };
   $('startGame').onclick = startGame;
@@ -13752,6 +13980,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // Ask the browser not to clear the saved balance when space runs low.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
+  translatePage();
   home();
 })();
 </script>

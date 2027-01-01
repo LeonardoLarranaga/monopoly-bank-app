@@ -13,8 +13,8 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   blankCam();
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-video-capture=${y4m}`] });
   const errors = [], external = [];
-  async function phone(label) {
-    const ctx = await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:2, permissions:['camera'] });
+  async function phone(label, locale = 'en-US') {
+    const ctx = await browser.newContext({ locale, viewport:{width:390,height:844}, deviceScaleFactor:2, permissions:['camera'] });
     const p = await ctx.newPage();
     p.on('pageerror', e => errors.push(label+': '+e.message));
     p.on('console', m => m.type()==='error' && errors.push(label+': '+m.text()));
@@ -59,6 +59,9 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     await click(p,'#choosePlayer'); await photo(p, png, '#scanJoin');
     await p.locator('#pickList button', { hasText: name }).click(); await click(p,'#dialogOk');
   }
+
+  // same as act(), for any bank phone
+  async function act2(p, button, name, amount) { await click(p,'nav [data-tab=home]'); await click(p, button); await pick(p, name); await key(p, amount); await click(p,'#amountSubmit'); }
 
   // ---- setting up the list
   await shot(bank,'r-start');
@@ -212,6 +215,81 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   check('cancel returns to start', await visible(small)==='start');
 
   check('fonts load from the file', await ann.evaluate(async()=>{ await document.fonts.ready; return document.fonts.check('700 16px Oswald'); }));
+  // ---- English and Spanish
+  {
+    const bk = await phone('es-bank'), eva = await phone('eva', 'es-MX'), leo = await phone('leo');
+    const words = p => p.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('[aria-label],[placeholder]')]
+      .filter(n => !n.closest('.lang') && n.offsetParent).map(n => (n.getAttribute('aria-label') || '') + ' ' + (n.placeholder || '')).join(' '));
+    const english = /\b(Bank(?! )|Player|Players|Scan|Pay|Charge|Back|Cancel|Balance|History|Recent|Join|Home|Ledger|Amount|Clear|Done|Add|Name|Leave|Close|your|the)\b/;
+    async function spanish(p, where) {
+      const text = (await words(p)).replace(/Monopoly Bank/gi, '');
+      const hit = text.match(new RegExp(english.source, 'i'));
+      check('no English left: ' + where, !hit, hit && hit[0] + ' in ' + text.slice(Math.max(0, hit.index - 40), hit.index + 40));
+    }
+    check('Spanish phone starts in Spanish', (await eva.textContent('#chooseBank')).trim()==='Banco' && await eva.getAttribute('html','lang')==='es' && await eva.getAttribute('[data-lang=es]','aria-pressed')==='true');
+    check('English phone starts in English', (await bk.textContent('#chooseBank')).trim()==='Bank');
+    await spanish(eva, 'start');
+    await click(bk,'[data-lang=es]');
+    check('switch changes the language', (await bk.textContent('#chooseBank')).trim()==='Banco');
+    await bk.reload(); check('choice survives reload', (await bk.textContent('#chooseBank')).trim()==='Banco');
+    await click(bk,'#chooseBank'); await spanish(bk, 'new bank'); await click(bk,'#startGame');
+    await add(bk,'Eva'); await add(bk,'Leo'); await add(bk,'eva');
+    check('error in Spanish', await bk.textContent('#nameError')==='eva ya está en la lista.');
+    await spanish(bk, 'player list');
+    await click(bk,'[data-lang=en]'); check('list redraws on switch', (await bk.textContent('#rosterHint')).startsWith('Add 2 to 8') && await bk.locator('#rosterList li').count()===2);
+    await click(bk,'#rosterJoin'); const j = await snap(bk);
+    await click(bk,'[data-lang=es]');
+    check('join code redraws on switch', await bk.textContent('#codeTitle')==='Código de entrada' && await bk.isVisible('#qr canvas'));
+    await spanish(bk, 'join code');
+    await click(bk,'[data-lang=en]'); await click(bk,'#codeDone');
+
+    await click(eva,'#choosePlayer'); await spanish(eva, 'join intro');
+    await photo(eva, j, '#scanJoin'); await spanish(eva, 'name picker');
+    await eva.locator('#pickList button', { hasText:'Eva' }).click();
+    check('confirm in Spanish', await eva.textContent('#dialogTitle')==='¿Eres Eva?' && await eva.textContent('#dialogOk')==='Soy yo');
+    await click(eva,'#dialogOk'); await joinAs(leo, j, 'Leo');
+
+    await act2(bk,'#bankPay','Eva',200); const forEva = await snap(bk);
+    await photo(leo, forEva); check('cheater, English', await text(leo)==='This payment is for Eva.'); await ok(leo);
+    await photo(eva, forEva);
+    check('English code read by Spanish phone', await bal(eva)===1700 && await eva.textContent('#toastTitle')==='Recibiste M200');
+    await shot(eva,'es-player'); await spanish(eva, 'player home');
+    await click(bk,'#codeDone'); await act2(bk,'#bankPay','Leo',50); const forLeo = await snap(bk);
+    await photo(eva, forLeo);
+    check('cheater, Spanish', await eva.textContent('#dialogTitle')==='¡No hagas trampa!' && await text(eva)==='Este pago es para Leo.' && await bal(eva)===1700);
+    await shot(eva,'es-cheater'); await ok(eva);
+
+    await click(eva,'#payPlayer'); await spanish(eva, 'who to pay'); await pick(eva,'Leo'); await spanish(eva, 'keypad');
+    await key(eva,300); check('keypad button in Spanish', await eva.textContent('#amountSubmit')==='Pagar a Leo M300');
+    await shot(eva,'es-keypad'); await click(eva,'#amountSubmit'); await snap(eva); await spanish(eva, 'payment code');
+    await click(eva,'[data-lang=en]'); check('payment code redraws', await eva.textContent('#codeTitle')==='Pay Leo M300' && await bal(eva)===1400);
+    await click(eva,'[data-lang=es]'); await click(eva,'#codeLater'); await spanish(eva, 'pending reminder');
+    await click(eva,'nav [data-tab=ledger]'); await spanish(eva, 'ledger');
+    await click(eva,'[data-lang=en]');
+    check('old history redraws in the new language', (await eva.textContent('#ledgerList')).includes('Paid Leo') && (await eva.textContent('#ledgerList')).includes('From the bank'));
+    await click(eva,'[data-lang=es]'); await click(eva,'nav [data-tab=home]');
+    await click(eva,'#scanCode'); await eva.waitForFunction(()=>document.querySelector('#scanStatus').textContent.startsWith('Apunta'));
+    await spanish(eva, 'camera');
+    await click(eva,'[data-lang=en]'); check('camera message switches, camera stays on', await eva.textContent('#scanStatus')==='Point the camera at the code.' && await eva.evaluate(()=>!!document.querySelector('#video').srcObject));
+    await click(eva,'[data-lang=es]'); await click(eva,'[data-view=scan] [data-home]');
+    await click(eva,'#leaveButton'); await spanish(eva, 'leave question'); await click(eva,'#dialogOk');
+    check('language survives leaving the game', (await eva.textContent('#chooseBank')).trim()==='Banco');
+
+    await click(bk,'#codeDone'); await click(bk,'[data-lang=es]'); await spanish(bk, 'bank home'); await shot(bk,'es-bank');
+    await click(bk,'#playToo'); await spanish(bk, 'seat picker'); await pick(bk,'Eva'); await spanish(bk, 'banker money');
+    await click(bk,'nav [data-tab=home]');
+    for (const w of [320, 360, 390]) {
+      await bk.setViewportSize({ width: w, height: 640 });
+      for (const l of ['es','en']) {
+        await click(bk,`[data-lang=${l}]`);
+        const fits = await bk.evaluate(() => { const h = document.querySelector('header'), r = document.querySelector('#leaveButton').getBoundingClientRect(), t = document.querySelector('.brand h1').getBoundingClientRect(), g = document.querySelector('.tools').getBoundingClientRect();
+          return h.scrollWidth <= h.clientWidth && r.right <= innerWidth && t.right <= g.left && t.height < 30 && document.querySelector('#rolePill').getBoundingClientRect().height <= 17 && [...document.querySelectorAll('main,nav')].every(e => e.scrollWidth <= e.clientWidth); });
+        check(`${w} wide ${l}: banner and screen fit`, fits);
+        await shot(bk, `fit-${w}-${l}`);
+      }
+    }
+  }
+
   check('no page errors', errors.length===0, errors.join('; '));
   check('no outside requests', external.length===0, external.join(' '));
   console.log(fails ? fails+' FAILED' : 'ALL PASSED');
