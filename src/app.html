@@ -732,6 +732,37 @@ button:disabled { opacity: .45; cursor: default; }
   var dialogAction = null;
   var toastTimer = null;
 
+  // ---------- sound ----------
+
+  var SOUND = '@@SOUND@@'; // sounds/received.mp3, put here by build.js
+  var audio = null;
+  var clip = null;         // resolves to the decoded sound
+
+  // Phones only play sound that a tap has unlocked, and a camera scan isn't a tap. So every tap unlocks it.
+  function unlockSound() {
+    var Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    if (!audio) {
+      audio = new Context();
+      var bytes = Uint8Array.from(atob(SOUND), function (c) { return c.charCodeAt(0); });
+      clip = new Promise(function (done, fail) { audio.decodeAudioData(bytes.buffer, done, fail); });
+      clip.catch(function () {});
+    }
+    if (audio.state !== 'running') audio.resume().catch(function () {});
+  }
+
+  // For money arriving on this phone.
+  function playReceived() {
+    if (!clip) return;
+    if (audio.state !== 'running') audio.resume().catch(function () {});
+    clip.then(function (sound) {
+      var source = audio.createBufferSource();
+      source.buffer = sound;
+      source.connect(audio.destination);
+      source.start(0);
+    }).catch(function () {});
+  }
+
   // ---------- storage ----------
 
   // players: everyone in the game. me: which of them this phone is.
@@ -1288,7 +1319,10 @@ button:disabled { opacity: .45; cursor: default; }
       s.history.push({ id: id, type: 'pay', amount: amount, ts: now });
       s.used.push(id);
     }
-    if (save(s)) showCode(id);
+    if (save(s)) {
+      if (s.me) playReceived();
+      showCode(id);
+    }
   }
 
   // The banker's own seat: no code, applied straight away.
@@ -1306,6 +1340,7 @@ button:disabled { opacity: .45; cursor: default; }
     s.history.push({ id: id, type: type, amount: amount, ts: now });
     s.issued.push({ id: id, type: label, amount: amount, ts: now, to: s.me, who: nameOf(s, s.me), toMe: true });
     if (save(s)) {
+      if (type === 'pay') playReceived();
       home();
       toast(type === 'set' ? t('balanceUpdated') : t(type === 'charge' ? 'paidAmount' : 'receivedAmount', { amount: money(amount) }),
         t('yourBalance', { amount: money(s.balance) }));
@@ -1548,6 +1583,7 @@ button:disabled { opacity: .45; cursor: default; }
     s.used.push(code.id);
     s.history.push(entry);
     if (save(s)) {
+      if (code.type === 'pay' || code.type === 'transfer') playReceived();
       if (navigator.vibrate) navigator.vibrate(80);
       tab = s.role === 'bank' ? 'wallet' : 'home';
       home();
@@ -1677,6 +1713,7 @@ button:disabled { opacity: .45; cursor: default; }
 
   // ---------- wiring ----------
 
+  ['touchend', 'click', 'keydown'].forEach(function (type) { document.addEventListener(type, unlockSound, true); });
   document.querySelectorAll('[data-lang]').forEach(function (b) {
     b.onclick = function () { setLanguage(b.getAttribute('data-lang')); };
   });

@@ -11,11 +11,17 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   const y4m = path.join(out, 'cam.y4m');
   const blankCam = () => { const w=640,h=640; fs.writeFileSync(y4m, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F10:1 Ip A1:1 C420jpeg\nFRAME\n`), Buffer.alloc(w*h,128), Buffer.alloc(w*h/2,128)])); };
   blankCam();
-  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-video-capture=${y4m}`] });
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-video-capture=${y4m}`,'--autoplay-policy=user-gesture-required'] });
   const errors = [], external = [];
   async function phone(label, locale = 'en-US', colorScheme = 'light') {
     const ctx = await browser.newContext({ locale, colorScheme, viewport:{width:390,height:844}, deviceScaleFactor:2, permissions:['camera'] });
     const p = await ctx.newPage();
+    // note every sound the app plays
+    await p.addInitScript(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.plays = [];
+      AudioBufferSourceNode.prototype.start = function (...args) { window.plays.push({ seconds: this.buffer.duration, state: this.context.state }); return start.apply(this, args); };
+    });
     p.on('pageerror', e => errors.push(label+': '+e.message));
     p.on('console', m => m.type()==='error' && errors.push(label+': '+m.text()));
     p.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) external.push(r.url()); });
@@ -62,6 +68,12 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
 
   // same as act(), for any bank phone
   async function act2(p, button, name, amount) { await click(p,'nav [data-tab=home]'); await click(p, button); await pick(p, name); await key(p, amount); await click(p,'#amountSubmit'); }
+
+  let soundBank; // the bank in the sound section
+  async function code2(button, name, amount) {
+    const p = soundBank; if (await visible(p) === 'code') await click(p,'#codeDone');
+    await act2(p, button, name, amount); return snap(p);
+  }
 
   // ---- setting up the list
   await shot(bank,'r-start');
@@ -447,6 +459,57 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     await click(duo,'#chooseBank'); await click(duo,'#startGame'); await add(duo,'Mo'); await add(duo,'Ned'); await click(duo,'#rosterJoin');
     await joinAs(mo, await snap(duo), 'Mo'); await click(mo,'#payPlayer');
     check('no "Everyone" for a two-player game', await mo.locator('#pickerList .all').count()===0);
+  }
+
+  // ---- the sound for money arriving
+  {
+    const bk = soundBank = await phone('snd-bank'), pat = await phone('pat'), quin = await phone('quin');
+    const plays = p => p.evaluate(() => window.plays);
+    const count = async p => (await p.waitForTimeout(250), (await plays(p)).length);
+    await click(bk,'#chooseBank'); await click(bk,'#startGame');
+    await add(bk,'Pat'); await add(bk,'Quin'); await add(bk,'Rae');
+    await bk.locator('#rosterList li', { hasText:'Rae' }).locator('text=That\'s me').click();
+    await click(bk,'#rosterJoin'); const j = await snap(bk);
+    await joinAs(pat, j, 'Pat'); await joinAs(quin, j, 'Quin'); await click(bk,'#codeDone');
+    check('no sound for joining', await count(pat)===0);
+
+    const pay = await code2('#bankPay','Pat',200);
+    await photo(quin, pay); await ok(quin);
+    check('no sound on the wrong phone', await count(quin)===0);
+    await photo(pat, pay);
+    check('receiving from the bank plays it', await count(pat)===1);
+    const heard = (await plays(pat))[0];
+    check('the whole clip, on an unlocked player', heard.state==='running' && heard.seconds>1.3 && heard.seconds<1.6, JSON.stringify(heard));
+    await photo(pat, pay); await ok(pat);
+    check('no sound for a repeat scan', await count(pat)===1);
+    check('no sound on the paying bank', await count(bk)===0);
+    await photo(pat, await code2('#bankCharge','Pat',10)); await ok(pat);
+    await photo(pat, await code2('#bankSet','Pat',900)); await ok(pat);
+    check('no sound for charges or balance changes', await count(pat)===1);
+
+    await click(pat,'#payPlayer'); await pick(pat,'Quin'); await key(pat,20); await click(pat,'#amountSubmit');
+    const t3 = await snap(pat); await click(pat,'#codeLater');
+    check('no sound for paying', await count(pat)===1);
+    await photo(quin, t3); await ok(quin);
+    check('receiving from a player plays it', await count(quin)===1);
+
+    // scanned by the camera, with no tap at the moment the code is read
+    const pay2 = await code2('#bankPay','Quin',30);
+    const url64 = 'data:image/png;base64,' + pay2.toString('base64');
+    const y2 = await bk.evaluate(async src => { const img = new Image(); img.src = src; await img.decode(); const c=document.createElement('canvas'); c.width=c.height=640; const g=c.getContext('2d');
+      g.fillStyle='#fff'; g.fillRect(0,0,640,640); g.imageSmoothingEnabled=false; g.drawImage(img,40,40,560,560);
+      const d=g.getImageData(0,0,640,640).data; const y=[]; for(let i=0;i<d.length;i+=4) y.push(d[i]); return y; }, url64);
+    fs.writeFileSync(y4m, Buffer.concat([Buffer.from('YUV4MPEG2 W640 H640 F10:1 Ip A1:1 C420jpeg\nFRAME\n'), Buffer.from(y2), Buffer.alloc(640*640/2,128)]));
+    await click(quin,'#scanCode'); await quin.waitForFunction(() => window.plays.length === 2, null, { timeout: 15000 });
+    blankCam();
+    check('live camera scan plays it', (await plays(quin))[1].state==='running');
+
+    await click(bk,'#codeDone'); await click(bk,'#passGo'); await pick(bk,'Rae (me)');
+    check("banker's own GO plays it", await count(bk)===1);
+    await click(bk,'#bankCharge'); await pick(bk,'Rae (me)'); await key(bk,5); await click(bk,'#amountSubmit');
+    check("banker's own charge is silent", await count(bk)===1);
+    await click(bk,'#bankPay'); await click(bk,'#pickerList .all'); await key(bk,5); await click(bk,'#amountSubmit');
+    check('paying everyone plays it for the playing banker', await count(bk)===2);
   }
 
   check('no page errors', errors.length===0, errors.join('; '));

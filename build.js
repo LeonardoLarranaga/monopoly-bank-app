@@ -1,4 +1,4 @@
-// Inlines the fonts, icons and QR libraries into src/app.html and writes index.html.
+// Inlines the fonts, icons, sound and QR libraries into src/app.html and writes index.html.
 // Run after editing src/app.html:  node build.js
 const fs = require('fs');
 const path = require('path');
@@ -20,6 +20,7 @@ const icons = '<!-- Icons: Font Awesome Free 6.5.1, CC BY 4.0, https://fontaweso
   ).join('') + '</svg>';
 
 const html = read('src/app.html')
+  .replace('@@SOUND@@', () => b64('sounds/received.mp3'))
   .replace('/*@@FONTS@@*/', () => fonts)
   .replace('<!--@@ICONS@@-->', () => icons)
   .replace('/*@@QRCODE@@*/', () => read('vendor/qrcode.js'))
