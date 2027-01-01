@@ -13,8 +13,8 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   blankCam();
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-video-capture=${y4m}`] });
   const errors = [], external = [];
-  async function phone(label, locale = 'en-US') {
-    const ctx = await browser.newContext({ locale, viewport:{width:390,height:844}, deviceScaleFactor:2, permissions:['camera'] });
+  async function phone(label, locale = 'en-US', colorScheme = 'light') {
+    const ctx = await browser.newContext({ locale, colorScheme, viewport:{width:390,height:844}, deviceScaleFactor:2, permissions:['camera'] });
     const p = await ctx.newPage();
     p.on('pageerror', e => errors.push(label+': '+e.message));
     p.on('console', m => m.type()==='error' && errors.push(label+': '+m.text()));
@@ -318,6 +318,53 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     await add(bk,'Cy'); await click(bk,'#rosterJoin'); const j2 = await snap(bk);
     const cy = await phone('cy'); await joinAs(cy, j2, 'Cy');
     check('late player gets the same amount', await bal(cy)===2500);
+  }
+
+  // ---- light and dark
+  for (const scheme of ['light', 'dark']) {
+    const bk = await phone(scheme + '-bank', 'en-US', scheme), gil = await phone(scheme + '-gil', 'en-US', scheme);
+    // Lowest text contrast on screen, measured against whatever is actually behind each piece of text.
+    const contrast = async (p, where) => {
+      await p.waitForTimeout(400);
+      const worst = await p.evaluate(() => {
+        const rgba = c => { const n = c.match(/[\d.]+/g).map(Number); return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };
+        const over = (top, under) => [0, 1, 2].map(i => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+        const behind = el => { const chain = []; for (; el; el = el.parentElement) chain.unshift(el);
+          return chain.reduce((bg, n) => over(rgba(getComputedStyle(n).backgroundColor), bg), [255, 255, 255, 1]); };
+        const lum = c => { const v = c.slice(0, 3).map(x => (x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+        let worst = { ratio: 99 };
+        // the topmost pop-up if one is open, otherwise the screen
+        const root = [...document.querySelectorAll('.scrim')].find(n => !n.hidden) || document.querySelector('#app');
+        for (const el of root.querySelectorAll('*')) {
+          const words = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+          if (!words || !el.getClientRects().length || el.closest(':disabled, #toast')) continue;
+          const bg = behind(el), a = lum(over(rgba(getComputedStyle(el).color), bg)), b = lum(bg);
+          const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          if (ratio < worst.ratio) worst = { ratio, words };
+        }
+        return worst;
+      });
+      // 2.5 allows the prototype's white on bright green; dark text on dark, or light on light, is near 1.
+      check(`${scheme}: readable ${where}`, worst.ratio >= 2.5, `"${worst.words}" ${worst.ratio.toFixed(2)}`);
+    };
+    const see = async (p, n, where) => { await contrast(p, where); await shot(p, `${scheme}-${n}`); };
+
+    await see(bk, 'start', 'start');
+    await click(bk,'#chooseBank'); await click(bk,'#startGame'); await add(bk,'Gil'); await add(bk,'Hana');
+    await see(bk, 'setup', 'setup');
+    await click(bk,'#rosterJoin'); const j = await snap(bk); await see(bk, 'join', 'join code');
+    await joinAs(gil, j, 'Gil'); await click(bk,'#codeDone');
+    await see(bk, 'bank', 'bank home');
+    await click(bk,'#bankPay'); await see(bk, 'picker', 'picker'); await pick(bk,'Hana'); await key(bk,50); await see(bk, 'keypad', 'keypad');
+    await click(bk,'#amountSubmit'); const forHana = await snap(bk);
+    await photo(gil, forHana); await see(gil, 'cheater', 'cheater pop-up'); await ok(gil);
+    await click(gil,'#payPlayer'); await pick(gil,'Hana'); await key(gil,75); await click(gil,'#amountSubmit'); await snap(gil); await click(gil,'#codeLater');
+    await see(gil, 'player', 'player home with reminder');
+    await click(gil,'nav [data-tab=ledger]'); await see(gil, 'ledger', 'ledger');
+
+    const [r, g, b] = (await bk.evaluate(() => getComputedStyle(document.body).backgroundColor)).match(/\d+/g).map(Number);
+    if (scheme === 'dark') check('dark background is neutral, not green', Math.max(r, g, b) - Math.min(r, g, b) <= 4 && g < 40, [r, g, b].join());
+    else check('light background unchanged', [r, g, b].join() === '205,230,208');
   }
 
   check('no page errors', errors.length===0, errors.join('; '));
