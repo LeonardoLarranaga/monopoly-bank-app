@@ -323,7 +323,7 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     check('starting balance is asked, M1,500 filled in', await bk.isVisible('#startInput') && await bk.inputValue('#startInput')==='1,500');
     await bk.fill('#startInput','2000');
     await add(bk,'Amy'); await add(bk,'Bo');
-    check('typed amount stays while adding names', await bk.inputValue('#startInput')==='2000');
+    check('typed amount stays while adding names', await bk.inputValue('#startInput')==='2,000');
     await bk.reload();
     check('typed amount survives reload', await bk.inputValue('#startInput')==='2,000');
     for (const bad of ['', '0', '1.5', '-5', 'abc', '1000001']) {
@@ -616,6 +616,29 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     check('tab icon is a readable SVG', icon > 0);
     check('home screen icon file is there', fs.existsSync(path.join(__dirname, '..', 'apple-touch-icon.png')));
     await shot(p, 'logo');
+  }
+
+  // ---- typing more digits onto a filled-in amount
+  {
+    const bk = await phone('typing');
+    await click(bk,'#chooseBank'); await click(bk,'#startGame');
+    const end = id => bk.locator(id).evaluate(e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
+    const value = id => bk.inputValue(id);
+    await end('#startInput'); await bk.keyboard.type('00');
+    check('adding zeros to 1,500 gives 150,000', await value('#startInput')==='150,000', await value('#startInput'));
+    await bk.keyboard.press('Backspace'); await bk.keyboard.press('Backspace');
+    check('deleting them goes back to 1,500', await value('#startInput')==='1,500', await value('#startInput'));
+    // typing in the middle keeps the cursor where it was
+    await bk.locator('#startInput').evaluate(e => e.setSelectionRange(1, 1)); await bk.keyboard.type('23');
+    check('typing in the middle stays in place', await value('#startInput')==='123,500', await value('#startInput'));
+    await bk.fill('#startInput',''); await bk.keyboard.type('150000');
+    check('typing from empty adds commas', await value('#startInput')==='150,000');
+    await end('#goInput'); await bk.keyboard.type('00');
+    check('GO amount too', await value('#goInput')==='20,000', await value('#goInput'));
+    await add(bk,'Ana'); await add(bk,'Ben'); await click(bk,'#rosterJoin');
+    const st = await state(bk);
+    check('the game starts with those amounts', await visible(bk)==='code' && st.start===150000 && st.go===20000, JSON.stringify([st.start, st.go]));
+    await shot(bk,'typing');
   }
 
   check('no page errors', errors.length===0, errors.join('; '));

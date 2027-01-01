@@ -13576,6 +13576,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return n >= 1 && n <= MAX_AMOUNT ? n : null;
   }
 
+  // Moves the thousands commas as the number is typed, so adding zeros to 1,500 gives 150,000 and
+  // not 1,50000. Anything other than digits and commas is left for readAmount to judge.
+  function tidyAmount(input) {
+    var raw = input.value;
+    if (!/^[\d,]*$/.test(raw)) return;
+    var digits = raw.replace(/,/g, '');
+    var tidy = digits && Number(digits).toLocaleString('en-US');
+    if (tidy === raw) return;
+    var before = raw.slice(0, input.selectionStart).replace(/,/g, '').length; // digits left of the cursor
+    input.value = tidy;
+    var at = 0;
+    while (at < tidy.length && before > 0) if (tidy[at++] !== ',') before--;
+    input.setSelectionRange(at, at);
+  }
+
   function badAmount(errorId) {
     $(errorId).textContent = t('badStart', { min: money(1), max: money(MAX_AMOUNT) });
   }
@@ -14228,8 +14243,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   $('choosePlayer').onclick = function () { show('joinIntro'); };
   $('startGame').onclick = startGame;
   $('addForm').onsubmit = addPlayer;
-  $('startInput').oninput = typeStart;
-  $('goInput').oninput = typeGo;
+  $('startInput').oninput = function () { tidyAmount(this); typeStart(); };
+  $('goInput').oninput = function () { tidyAmount(this); typeGo(); };
   $('goInput').onchange = saveGo;
   $('rosterBack').onclick = function () { if (saveGo()) home(); };
   $('rosterJoin').onclick = showJoinCode;
