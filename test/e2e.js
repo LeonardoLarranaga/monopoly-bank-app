@@ -16,11 +16,19 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   async function phone(label, locale = 'en-US', colorScheme = 'light') {
     const ctx = await browser.newContext({ locale, colorScheme, viewport:{width:390,height:844}, deviceScaleFactor:2, permissions:['camera'] });
     const p = await ctx.newPage();
-    // note every sound the app plays
+    // note every audible sound the app starts, and whether the camera was off by then
     await p.addInitScript(() => {
-      const start = AudioBufferSourceNode.prototype.start;
+      const play = HTMLMediaElement.prototype.play;
       window.plays = [];
-      AudioBufferSourceNode.prototype.start = function (...args) { window.plays.push({ seconds: this.buffer.duration, state: this.context.state }); return start.apply(this, args); };
+      HTMLMediaElement.prototype.play = function () {
+        const done = play.apply(this, arguments);
+        if (this.tagName !== 'VIDEO' && !this.muted) {
+          const video = document.querySelector('#video');
+          window.plays.push({ player: this, cameraOff: !video || !video.srcObject });
+          window.cutOff && (window.cutOff = false, this.pause()); // pretend the phone interrupted it
+        }
+        return done;
+      };
     });
     p.on('pageerror', e => errors.push(label+': '+e.message));
     p.on('console', m => m.type()==='error' && errors.push(label+': '+m.text()));
@@ -464,8 +472,8 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
   // ---- the sound for money arriving
   {
     const bk = soundBank = await phone('snd-bank'), pat = await phone('pat'), quin = await phone('quin');
-    const plays = p => p.evaluate(() => window.plays);
-    const count = async p => (await p.waitForTimeout(250), (await plays(p)).length);
+    const heard = p => p.evaluate(() => { const a = window.plays.at(-1).player; return { at: a.currentTime, paused: a.paused, muted: a.muted, ended: a.ended, length: a.duration, cameraOff: window.plays.at(-1).cameraOff }; });
+    const count = async p => (await p.waitForTimeout(450), p.evaluate(() => window.plays.length));
     await click(bk,'#chooseBank'); await click(bk,'#startGame');
     await add(bk,'Pat'); await add(bk,'Quin'); await add(bk,'Rae');
     await bk.locator('#rosterList li', { hasText:'Rae' }).locator('text=That\'s me').click();
@@ -478,8 +486,8 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     check('no sound on the wrong phone', await count(quin)===0);
     await photo(pat, pay);
     check('receiving from the bank plays it', await count(pat)===1);
-    const heard = (await plays(pat))[0];
-    check('the whole clip, on an unlocked player', heard.state==='running' && heard.seconds>1.3 && heard.seconds<1.6, JSON.stringify(heard));
+    const h = await heard(pat);
+    check('it is audible and running', !h.muted && !h.paused && h.at>0.2 && h.length>1.3 && h.length<1.6, JSON.stringify(h));
     await photo(pat, pay); await ok(pat);
     check('no sound for a repeat scan', await count(pat)===1);
     check('no sound on the paying bank', await count(bk)===0);
@@ -502,7 +510,20 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     fs.writeFileSync(y4m, Buffer.concat([Buffer.from('YUV4MPEG2 W640 H640 F10:1 Ip A1:1 C420jpeg\nFRAME\n'), Buffer.from(y2), Buffer.alloc(640*640/2,128)]));
     await click(quin,'#scanCode'); await quin.waitForFunction(() => window.plays.length === 2, null, { timeout: 15000 });
     blankCam();
-    check('live camera scan plays it', (await plays(quin))[1].state==='running');
+    await quin.waitForTimeout(500);
+    const live = await heard(quin);
+    check('live camera scan plays it, with no tap at that moment', !live.paused && !live.muted && live.at>0.2, JSON.stringify(live));
+    check('it starts once the camera is off', live.cameraOff);
+    await quin.waitForTimeout(1500);
+    check('it plays to the end', (await heard(quin)).ended && await count(quin)===2);
+
+    // the phone cuts the sound off as it starts
+    await click(bk,'#codeDone'); const pay3 = await code2('#bankPay','Quin',5);
+    await quin.evaluate(() => { window.cutOff = true; });
+    await photo(quin, pay3);
+    await quin.waitForTimeout(700);
+    const again = await heard(quin);
+    check('an interrupted sound is started again', await count(quin)===4 && !again.paused && again.at>0.2, JSON.stringify(again));
 
     await click(bk,'#codeDone'); await click(bk,'#passGo'); await pick(bk,'Rae (me)');
     check("banker's own GO plays it", await count(bk)===1);
