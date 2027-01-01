@@ -211,6 +211,8 @@ video { display: block; width: 100%; aspect-ratio: 1; max-height: 52vh; object-f
 .addrow input[type=text] { flex: 1; min-width: 0; font-size: 18px; min-height: 50px; }
 .addrow button { width: auto; flex: none; }
 button:disabled { opacity: .45; cursor: default; }
+button.link { background: none; border: 0; box-shadow: none; color: var(--error); min-height: 44px; font-size: 13px; text-decoration: underline; }
+.entries .cancelled .sum { text-decoration: line-through; color: var(--muted); }
 .money-field { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .money-field .m { font-size: 28px; }
 .money-field input[type=text] { flex: 1; min-width: 0; }
@@ -396,6 +398,7 @@ button:disabled { opacity: .45; cursor: default; }
           <p class="muted" id="codeHint"></p>
           <button class="green big" id="codeDone"></button>
           <button id="codeLater" data-home data-i18n="notYet">Not yet, keep the code</button>
+          <button class="link" id="codeCancel" data-i18n="cancelCode">Cancel this code</button>
         </div>
       </div>
     </section>
@@ -507,6 +510,18 @@ button:disabled { opacity: .45; cursor: default; }
   // Each entry is [English, Spanish].
   var TEXT = {
     language: ['Language', 'Idioma'],
+    cancelCode: ['Cancel this code', 'Cancelar este código'],
+    cancelTitle: ['Cancel this code?', '¿Cancelar este código?'],
+    cancelOne: ["Only cancel if {name} hasn't scanned it. This phone can't tell.", 'Cancélalo solo si {name} no lo ha escaneado. Este teléfono no puede saberlo.'],
+    cancelMany: ["Only cancel if nobody has scanned it. This phone can't tell.", 'Cancélalo solo si nadie lo ha escaneado. Este teléfono no puede saberlo.'],
+    cancelRefund: ['{amount} goes back to your balance.', '{amount} vuelve a tu saldo.'],
+    cancelTakeBack: ['Your own {amount} is taken back.', 'Se te descuentan tus {amount}.'],
+    keepCode: ['Keep it', 'Conservarlo'],
+    yesCancel: ['Cancel code', 'Cancelarlo'],
+    cancelled: ['Cancelled', 'Cancelado'],
+    cancelledTitle: ['Code cancelled', 'Código cancelado'],
+    cancelledBank: ['Make a new one if you still need it.', 'Crea otro si todavía lo necesitas.'],
+    takeBackShort: ['You need {amount} to give your own payment back.', 'Necesitas {amount} para devolver tu propio pago.'],
     everyone: ['Everyone', 'Todos'],
     payEveryone: ['Pay everyone', 'Pagar a todos'],
     titleAll: ['Everyone gets {amount}', 'Cada uno recibe {amount}'],
@@ -727,6 +742,7 @@ button:disabled { opacity: .45; cursor: default; }
   var amountTarget = null;   // player id the amount is for
   var digits = '';           // amount typed on the keypad
   var shownCodeId = null;
+  var cancelId = null;       // the code on screen, if it can be cancelled
   var codeAgain = null;      // redraws the code on screen
   var statusKey = null;      // what the scan screen is saying
   var dialogAction = null;
@@ -988,6 +1004,7 @@ button:disabled { opacity: .45; cursor: default; }
     $('dialogCancel').hidden = !opts.onOk;
     $('dialogButtons').className = opts.onOk ? 'row' : '';
     $('dialogOk').textContent = opts.ok || t('ok');
+    $('dialogCancel').textContent = opts.cancel || t('cancel');
     dialogAction = opts.onOk || null;
     $('dialog').hidden = false;
     (opts.onOk ? $('dialogCancel') : $('dialogOk')).focus();
@@ -1024,6 +1041,10 @@ button:disabled { opacity: .45; cursor: default; }
     var what = el('span', 'what', bank ? t(BANK_LABELS[e.type]) + ' · ' + (e.toMe ? t('meTag') : whoFor(e)) : LABELS[e.type](e));
     what.appendChild(el('span', 'when', new Date(e.ts).toLocaleTimeString(lang === 'es' ? 'es-MX' : 'en-US', { hour: 'numeric', minute: '2-digit' })));
     li.appendChild(what);
+    if (e.cancelled) {
+      li.className = 'cancelled';
+      what.firstChild.textContent += ' · ' + t('cancelled');
+    }
 
     var prefix = '', cls = 'sum';
     if (!bank) {
@@ -1241,6 +1262,8 @@ button:disabled { opacity: .45; cursor: default; }
     $('codeStripe').style.background = opts.color || 'var(--red)';
     closeOverlays();
     $('codeLater').hidden = !opts.transfer;
+    $('codeCancel').hidden = !opts.cancel;
+    cancelId = opts.cancel || null;
     shownCodeId = opts.transfer ? opts.id : null;
     show('code');
   }
@@ -1261,9 +1284,54 @@ button:disabled { opacity: .45; cursor: default; }
       : t('onlyPhone', { name: e.who });
     presentCode({
       id: e.id, transfer: transfer, code: e.code, title: title, hint: hint,
+      cancel: !transfer || e.pending ? e.id : null,
       doneText: t(!transfer ? 'done' : all ? 'allScanned' : 'theyScanned'),
       color: { charge: 'var(--gold)', set: 'var(--blue)', go: 'var(--green)' }[e.type]
     });
+  }
+
+  // Takes back a code that was made by mistake. It only changes this phone: nothing can reach
+  // into a code someone has already scanned, hence the question first.
+  function cancelCode(id) {
+    var s = load();
+    function find(entries) { return entries.filter(function (x) { return x.id === id && x.code; })[0]; }
+    var sent = find(s.history);
+    var e = sent || find(s.issued);
+    if (!e || (sent && !sent.pending)) return home();
+    var all = e.to === '*';
+    var text = t(all ? 'cancelMany' : 'cancelOne', { name: e.who });
+    if (sent) text += ' ' + t('cancelRefund', { amount: money(e.amount) });
+    else if (e.selfPaid) text += ' ' + t('cancelTakeBack', { amount: money(e.amount) });
+    dialog({
+      title: t('cancelTitle'), text: text, ok: t('yesCancel'), cancel: t('keepCode'),
+      onOk: function () { confirmCancel(id); }
+    });
+  }
+
+  function confirmCancel(id) {
+    var s = load();
+    function find(entries) { return entries.filter(function (x) { return x.id === id; })[0]; }
+    var sent = s.history.filter(function (x) { return x.id === id && x.type === 'sent' && x.code && x.pending; })[0];
+    var issued = s.issued.filter(function (x) { return x.id === id && x.code; })[0];
+    if (sent) {
+      s.balance += sent.amount;
+      sent.pending = false;
+      sent.cancelled = true;
+      delete sent.code;
+    } else if (issued) {
+      if (issued.selfPaid) { // a banker who paid everyone got a share at once
+        if (s.balance < issued.amount) return message(t('notEnoughTitle'), t('takeBackShort', { amount: money(issued.amount) }), s.balance);
+        s.balance -= issued.amount;
+        var share = find(s.history);
+        if (share) share.cancelled = true;
+      }
+      issued.cancelled = true;
+      delete issued.code;
+    } else return home();
+    if (save(s)) {
+      home();
+      toast(t('cancelledTitle'), sent ? t('yourBalance', { amount: money(s.balance) }) : t('cancelledBank'));
+    }
   }
 
   function markScanned(id) {
@@ -1752,6 +1820,7 @@ button:disabled { opacity: .45; cursor: default; }
   $('codeDone').onclick = function () { if (shownCodeId) markScanned(shownCodeId); else home(); };
   $('photoInput').onchange = readPhoto;
   $('leaveButton').onclick = leave;
+  $('codeCancel').onclick = function () { if (cancelId) cancelCode(cancelId); };
   $('amountSubmit').onclick = submitAmount;
   $('sheetClose').onclick = closeOverlays;
   $('pickerClose').onclick = closeOverlays;

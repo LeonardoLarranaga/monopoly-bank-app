@@ -23,6 +23,7 @@ Either host works. The camera needs the `https://` address.
    Pay a player also offer Everyone: one code that each of the others scans once.
 4. Pass GO pays M200 unless the banker changes it, at setup or later under Players & settings.
 5. A phone plays a sound when money arrives. Turn the media volume up.
+6. Made a code for the wrong person? "Cancel this code" takes it back, as long as it hasn't been scanned.
 
 The EN / ES switch in the banner sets each phone's language. Phones set to Spanish start in Spanish.
 

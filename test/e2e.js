@@ -533,6 +533,68 @@ const check = (name, ok, extra='') => { console.log((ok?'PASS ':'FAIL ')+name+(o
     check('paying everyone plays it for the playing banker', await count(bk)===2);
   }
 
+  // ---- cancelling a code made by mistake
+  {
+    const bk = soundBank = await phone('cx-bank'), uma = await phone('uma'), vic = await phone('vic');
+    await click(bk,'#chooseBank'); await click(bk,'#startGame'); await add(bk,'Uma'); await add(bk,'Vic'); await add(bk,'Wes');
+    await bk.locator('#rosterList li', { hasText:'Wes' }).locator('text=That\'s me').click();
+    await click(bk,'#rosterJoin'); const j = await snap(bk);
+    check('the join code cannot be cancelled', !(await bk.isVisible('#codeCancel')));
+    await joinAs(uma, j, 'Uma'); await joinAs(vic, j, 'Vic');
+
+    await code2('#bankPay','Uma',200);
+    await click(bk,'#codeCancel');
+    check('asks first, naming the player', await bk.textContent('#dialogText')==="Only cancel if Uma hasn't scanned it. This phone can't tell.");
+    await shot(bk,'cancel-ask');
+    await click(bk,'#dialogCancel');
+    check('"Keep it" keeps the code', await visible(bk)==='code' && await bk.isVisible('#qr canvas') && !!(await state(bk)).issued.at(-1).code);
+    await click(bk,'#codeCancel'); await click(bk,'#dialogOk');
+    const gone = (await state(bk)).issued.at(-1);
+    check('bank code cancelled', await visible(bk)==='bank' && gone.cancelled && !gone.code);
+    check('listed as cancelled with no code button', (await bk.textContent('#bankRecent li:first-child')).includes('Pay · Uma · Cancelled') && await bk.locator('#bankRecent li:first-child button').count()===0);
+
+    // player's payment to the wrong person
+    await click(uma,'#payPlayer'); await pick(uma,'Vic'); await key(uma,300); await click(uma,'#amountSubmit');
+    check('money has left', await bal(uma)===1200);
+    await click(uma,'#codeCancel');
+    check('says the money comes back', (await uma.textContent('#dialogText')).endsWith('M300 goes back to your balance.'));
+    await click(uma,'#dialogOk');
+    let st = await state(uma);
+    check('payer refunded', st.balance===1500 && st.history.at(-1).cancelled && !st.history.at(-1).code && !st.history.at(-1).pending);
+    check('no reminder left', !(await uma.isVisible('#pending .notice')));
+    await shot(uma,'cancel-done');
+    await uma.reload();
+    check('stays refunded after reload', await bal(uma)===1500);
+
+    // once confirmed as scanned, it can't be taken back
+    await click(uma,'#payPlayer'); await pick(uma,'Vic'); await key(uma,50); await click(uma,'#amountSubmit');
+    const t4 = await snap(uma); await click(uma,'#codeDone'); await photo(vic, t4); await ok(vic);
+    await click(uma,'#playerRecent li:first-child button');
+    check('no cancel after "They scanned it"', !(await uma.isVisible('#codeCancel')) && await bal(uma)===1450);
+    await click(uma,'#codeDone');
+
+    // cancel from the pending reminder, payment to everyone
+    await click(uma,'#payPlayer'); await click(uma,'#pickerList .all'); await key(uma,100); await click(uma,'#amountSubmit'); await click(uma,'#codeLater');
+    await click(uma,'#pending button:has-text("Show code")'); await click(uma,'#codeCancel');
+    check('everyone: warns about all of them', (await uma.textContent('#dialogText')).startsWith('Only cancel if nobody'));
+    await click(uma,'#dialogOk');
+    check('whole total refunded', await bal(uma)===1450);
+
+    // banker pays everyone, then cancels: own share is taken back
+    await click(bk,'nav [data-tab=home]'); await click(bk,'#bankPay'); await click(bk,'#pickerList .all'); await key(bk,40); await click(bk,'#amountSubmit');
+    const before = await bal(bk);
+    await click(bk,'#codeCancel');
+    check('says the own share is taken back', (await bk.textContent('#dialogText')).endsWith('Your own M40 is taken back.'));
+    await click(bk,'#dialogOk');
+    st = await state(bk);
+    check('own share removed', st.balance===before-40 && st.history.at(-1).cancelled && st.issued.at(-1).cancelled);
+
+    await click(bk,'[data-lang=es]'); await click(bk,'#passGo'); await pick(bk,'Vic'); await click(bk,'#codeCancel');
+    check('cancel in Spanish', await bk.textContent('#dialogTitle')==='¿Cancelar este código?' && await bk.textContent('#dialogOk')==='Cancelarlo' && await bk.textContent('#dialogCancel')==='Conservarlo');
+    await click(bk,'#dialogOk');
+    check('Pass GO cancelled', (await state(bk)).issued.at(-1).cancelled);
+  }
+
   check('no page errors', errors.length===0, errors.join('; '));
   check('no outside requests', external.length===0, external.join(' '));
   console.log(fails ? fails+' FAILED' : 'ALL PASSED');
